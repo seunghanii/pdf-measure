@@ -1,6 +1,7 @@
 // 홈 'Equipment' 화면: 모든 도면의 Equipment 를 한 표로. 상태·Issue·Type 으로 거르고, 줄을 누르면 그 도면 그 자리로.
+// Tag. No·Description·Type 칸을 누르면 그 자리로 가면서 Equipment 카드도 바로 엶.
 // 도면 목록 요약(summary.inst)만 읽음 (상태 바꾸기는 도면 안 카드에서). Inst list·Cable schedule 설정도 여기서.
-import { Suspense, lazy, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { INST_STATUSES, compareTags, doneDates, downloadInstCsv, fmtDay, instDone, kindDesc, statusOf } from '../lib/instrument'
 import { displayName } from '../lib/library'
 import { textHas } from '../lib/textIndex'
@@ -10,14 +11,25 @@ import { useCables } from '../lib/cableSchedule'
 const InstListDialog = lazy(() => import('./InstListDialog'))
 const CableScheduleDialog = lazy(() => import('./CableScheduleDialog'))
 
+const cardTip = '누르면 Equipment 카드 열기'
 const PAGE = 200 // 한 번에 그리는 줄 수 (스크롤이 무겁지 않게)
 
+// 도면을 보고 홈으로 돌아오면 보던 그대로 (찾기·거르기·스크롤). 이 탭 동안만, 같은 거르기로 들어왔을 때만
+let kept = null
+
 export default function HomeEquipment({ list, library, store, initialFilter, onOpenRow }) {
-  const [query, setQuery] = useState('')
-  const [status, setStatus] = useState(() => (initialFilter && initialFilter !== 'issue' ? initialFilter : null))
-  const [issueOnly, setIssueOnly] = useState(initialFilter === 'issue')
-  const [kind, setKind] = useState('')
-  const [shown, setShown] = useState(PAGE)
+  const [prev] = useState(() => (kept && kept.filter === (initialFilter ?? null) ? kept : null))
+  const [query, setQuery] = useState(prev?.query ?? '')
+  const [status, setStatus] = useState(() => (prev ? prev.status : initialFilter && initialFilter !== 'issue' ? initialFilter : null))
+  const [issueOnly, setIssueOnly] = useState(prev ? prev.issueOnly : initialFilter === 'issue')
+  const [kind, setKind] = useState(prev?.kind ?? '')
+  const [shown, setShown] = useState(prev?.shown ?? PAGE)
+  const scrollRef = useRef(null)
+  const scrollTop = useRef(prev?.scrollTop ?? 0)
+  const restoring = useRef(!!prev?.scrollTop) // 되살릴 스크롤이 남았는지
+  useEffect(() => {
+    kept = { filter: initialFilter ?? null, query, status, issueOnly, kind, shown, scrollTop: scrollTop.current }
+  }, [initialFilter, query, status, issueOnly, kind, shown])
   const [instListOpen, setInstListOpen] = useState(false)
   const [cableOpen, setCableOpen] = useState(false)
   const instCount = useInstList().rows.length
@@ -45,6 +57,25 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
   const issueCount = matched.filter((r) => r.issue).length
   const rows = matched.filter((r) => (!status || r.status === status) && (!issueOnly || r.issue))
   const done = counts.get('checked') ?? 0
+
+  // 돌아왔을 때 스크롤 되살리기 (목록이 늦게 오면 줄이 생긴 뒤에 한 번)
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!restoring.current || !el || !rows.length) return
+    el.scrollTop = scrollTop.current
+    if (el.scrollHeight > el.clientHeight || el.scrollTop > 0) restoring.current = false
+  }, [rows.length])
+  const onScroll = (e) => {
+    if (restoring.current) return
+    scrollTop.current = e.currentTarget.scrollTop
+    if (kept) kept.scrollTop = scrollTop.current
+  }
+
+  // Tag. No·Description·Type 칸: 줄 전체 동작(그 자리로) 대신 카드까지 엶
+  const openCard = (r) => (e) => {
+    e.stopPropagation()
+    onOpenRow(r.doc, r, true)
+  }
 
   const chip = (on) => `flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:py-2 ${on ? 'text-white' : 'bg-surface text-ink-600 ring-1 ring-ink-200 hover:bg-ink-50'}`
 
@@ -107,7 +138,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
         )}
       </div>
 
-      <div className="min-h-0 overflow-auto rounded-xl bg-surface shadow-xs ring-1 ring-ink-200">
+      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 overflow-auto rounded-xl bg-surface shadow-xs ring-1 ring-ink-200">
         {all.length === 0 ? (
           <p className="px-4 py-12 text-center text-sm text-ink-500">
             아직 Equipment 가 없어요. 도면을 열고 위 <b>Equipment</b> 모드에서 박스를 그리거나 Tag 찾기로 만들어요.
@@ -132,13 +163,19 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
                 const dated = doneDates(r.done ?? instDone(r))
                 const lastDone = dated[dated.length - 1]
                 return (
-                  <tr key={`${r.docId}-${r.id}`} onClick={() => onOpenRow(r.doc, r)} className="cursor-pointer border-t border-ink-100 hover:bg-brand-50/50" title="그 도면을 열고 이 Equipment 로 가기">
-                    <td className="px-4 py-2 font-mono text-[13px] whitespace-nowrap text-ink-900">
-                      {r.tag || <span className="text-ink-400">(Tag 없음)</span>}
+                  <tr key={`${r.docId}-${r.id}`} onClick={() => onOpenRow(r.doc, r)} className="group/row cursor-pointer border-t border-ink-100 hover:bg-brand-50/50" title="그 도면을 열고 이 Equipment 로 가기">
+                    <td className="px-4 py-2 font-mono text-[13px] whitespace-nowrap text-ink-900" onClick={openCard(r)} title={cardTip}>
+                      <button type="button" className="rounded text-left group-hover/row:text-brand-700 group-hover/row:underline focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:outline-none" aria-label={`${r.tag || 'Tag 없음'} 카드 열기`}>
+                        {r.tag || <span className="text-ink-400">(Tag 없음)</span>}
+                      </button>
                       {r.hidden ? <span className="ml-1.5 text-xs text-ink-400">· 숨김</span> : null}
                     </td>
-                    <td className="max-w-[18rem] truncate px-3 py-2 text-ink-700">{r.desc}</td>
-                    <td className="px-3 py-2 whitespace-nowrap text-ink-700">{r.kind}</td>
+                    <td className="max-w-[18rem] truncate px-3 py-2 text-ink-700 group-hover/row:text-ink-900" onClick={openCard(r)} title={r.desc ? `${r.desc}\n${cardTip}` : cardTip}>
+                      {r.desc}
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap text-ink-700 group-hover/row:text-ink-900" onClick={openCard(r)} title={cardTip}>
+                      {r.kind}
+                    </td>
                     <td className="px-3 py-2 whitespace-nowrap">
                       <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: `${st.color}1f`, color: st.color }}>
                         <span className="h-1.5 w-1.5 rounded-full" style={{ background: st.color }} aria-hidden="true" />
@@ -165,7 +202,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
           </button>
         )}
       </div>
-      <p className="px-1 text-xs text-ink-400">상태·Type 은 도면 안 Equipment 카드에서 바꿔요. 방금 바꾼 값은 홈으로 돌아오면 반영돼요.</p>
+      <p className="px-1 text-xs text-ink-400">Tag. No·Description·Type 을 누르면 Equipment 카드가 바로 열려요. 나머지 칸은 그 자리로만 가요. 상태·Type 은 카드에서 바꿔요.</p>
 
       {instListOpen && (
         <Suspense fallback={null}>
