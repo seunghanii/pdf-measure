@@ -1,4 +1,5 @@
 // 홈 화면의 도면 목록: 폴더 칸, 도면 줄, 폴더 만들기·고치기 창
+import Dialog from './Dialog'
 import { useEffect, useRef, useState } from 'react'
 import {
   FOLDER_COLORS,
@@ -578,12 +579,7 @@ export function FolderDialog({ folder, library, onClose, onSave }) {
     if (name.trim()) onSave(name.trim(), color, parent || null)
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={onClose}>
-      <form
-        onSubmit={submit}
-        onMouseDown={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-2xl bg-surface p-5 shadow-xl"
-      >
+    <Dialog as="form" onClose={onClose} label={editing ? '폴더 고치기' : '새 폴더'} panelProps={{ onSubmit: submit }} className="w-full max-w-sm rounded-2xl bg-surface p-5 shadow-xl">
         <h3 className="text-lg font-semibold">{editing ? '폴더 고치기' : parent ? '새 하위 폴더' : '새 폴더'}</h3>
         <label className="mt-4 block text-sm font-medium text-ink-600">
           폴더 이름
@@ -591,7 +587,6 @@ export function FolderDialog({ folder, library, onClose, onSave }) {
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && onClose()}
             placeholder="예: P&ID, Unit 100"
             maxLength={40}
             className="mt-1 w-full rounded-lg border border-ink-300 px-3 py-2 text-ink-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
@@ -634,8 +629,7 @@ export function FolderDialog({ folder, library, onClose, onSave }) {
             {editing ? '저장' : '만들기'}
           </button>
         </div>
-      </form>
-    </div>
+    </Dialog>
   )
 }
 

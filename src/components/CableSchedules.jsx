@@ -1,3 +1,4 @@
+import Dialog from './Dialog'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { addCable, cableById, cableSheets, findSheet, findTag, readCableFile, searchCables, sheetHead, useCables } from '../lib/cableSchedule'
 import SheetTable from './SheetTable'
@@ -166,8 +167,7 @@ export function CablePicker({ store, tag, have, onPick, onClose }) {
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onMouseDown={onClose} onKeyDown={(e) => e.key === 'Escape' && !manage && onClose()}>
-        <div role="dialog" aria-modal="true" aria-labelledby="cable-pick-title" onMouseDown={(e) => e.stopPropagation()} className="flex max-h-full w-full max-w-md flex-col rounded-2xl bg-surface p-4 shadow-xl">
+      <Dialog onClose={onClose} backdrop="bg-black/30" labelledBy="cable-pick-title" className="flex max-h-full w-full max-w-md flex-col rounded-2xl bg-surface p-4 shadow-xl">
           <div className="flex items-center gap-2">
             <h3 id="cable-pick-title" className="text-base font-semibold text-ink-900">
               Cable schedule 가져오기
@@ -253,8 +253,7 @@ export function CablePicker({ store, tag, have, onPick, onClose }) {
               }}
             />
           </div>
-        </div>
-      </div>
+      </Dialog>
       {manage && (
         <Suspense fallback={null}>
           <CableScheduleDialog store={store} onClose={() => setManage(false)} />

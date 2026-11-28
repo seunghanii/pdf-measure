@@ -1,6 +1,7 @@
 // 홈 Equipment '상태 일괄 변경': 엑셀/CSV(Tag. No + 상태 또는 작업별 완료 날짜)를 올려 여러 도면의 카드 상태를 한 번에.
 // 바꾸기 전에 바뀔 내용을 표로 보여 주고, 바꾼 뒤에는 되돌리기 단추. 규칙은 lib/bulkStatus.js
-import { useEffect, useMemo, useRef, useState } from 'react'
+import Dialog from './Dialog'
+import { useMemo, useRef, useState } from 'react'
 import { INST_STATUSES, DEFAULT_STATUS, doneDates, fmtDay, statusOf, tagKey } from '../lib/instrument'
 import { applyDone, nextDone, planChanges, readStatusSheets } from '../lib/bulkStatus'
 import { readTables } from '../lib/instList'
@@ -37,18 +38,8 @@ export default function BulkStatusDialog({ store, cards, openIds = [], onClose, 
   const [showUnknown, setShowUnknown] = useState(false)
   const local = store.kind !== 'cloud'
 
-  // Esc: 미리보기면 미리보기만 닫고, 아니면 창 닫기 (일하는 중에는 막음)
-  const escRef = useRef(null)
-  escRef.current = () => {
-    if (busy) return
-    if (plan) setPlan(null)
-    else onClose()
-  }
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && escRef.current?.()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  // Esc: 미리보기면 미리보기만 닫고, 아니면 창 닫기 (일하는 중에는 막음, Dialog canClose)
+  const onEscape = () => (plan ? setPlan(null) : onClose())
 
   const pick = async (file) => {
     if (!file) return
@@ -151,18 +142,14 @@ export default function BulkStatusDialog({ store, cards, openIds = [], onClose, 
   const btn = 'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50 pointer-coarse:py-2.5'
   const closeOk = !busy
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      onMouseDown={() => closeOk && onClose()}
-      {...dragProps}
+    <Dialog
+      onClose={onClose}
+      onEscape={onEscape}
+      canClose={closeOk}
+      labelledBy="bulk-status-title"
+      overlayProps={dragProps}
+      className={`flex max-h-full w-full max-w-3xl flex-col rounded-2xl bg-surface p-5 shadow-xl ${dragOver ? 'ring-4 ring-brand-300' : ''}`}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="bulk-status-title"
-        onMouseDown={(e) => e.stopPropagation()}
-        className={`flex max-h-full w-full max-w-3xl flex-col rounded-2xl bg-surface p-5 shadow-xl ${dragOver ? 'ring-4 ring-brand-300' : ''}`}
-      >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 id="bulk-status-title" className="text-lg font-semibold text-ink-900">
@@ -308,7 +295,6 @@ export default function BulkStatusDialog({ store, cards, openIds = [], onClose, 
             )}
           </>
         )}
-      </div>
-    </div>
+    </Dialog>
   )
 }
