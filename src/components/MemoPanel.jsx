@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cachedImageUrl, getImageBlob, isImageFile, newImageId, prepareImage, rememberImage } from '../lib/images'
 import { memoSummary, migrateMemo } from '../lib/memo'
 import { setMemoDock, useMemoDock } from '../lib/memoDock'
@@ -12,6 +12,7 @@ import ExcelFiles from './ExcelFiles'
 import CableSchedules, { CablePicker } from './CableSchedules'
 import { MAX_EXCEL_BYTES, XLSM_TYPE, XLSX_TYPE, excelType, isExcelFile, isOldExcel, newFileId } from '../lib/excel'
 import { DEFAULT_STATUS, statusOf } from '../lib/instrument'
+const CardImport = lazy(() => import('./CardImport'))
 
 // 메모 사진은 자세히 볼 수 있게 도면 사진보다 크게 저장
 const MEMO_PHOTO_SIDE = 2400
@@ -45,10 +46,13 @@ function loadBottomH() {
 // backlinks: 다른 박스가 이 메모로 연결해 둔 것들 (양방향 연결, lib/backlinks.js)
 // 띄워 두기: onPin 이 있으면 머리줄에 '띄워 두기' 단추 (이 카드를 도면 위에 남겨 두고 다른 카드를 또 열 수 있음).
 // float {x, y} 가 있으면 띄워 둔 카드: 그 자리(부모 기준 px)에 떠 있고 머리줄을 끌어 옮김(onMove), 누르면 맨 앞으로(onFront)
-export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, onDelete, onOpenLink, onPickLink, store, library, docId, onNotice, kinds, onAddKind, backlinks, tagReading, onReadTag, onPin, float, onMove, onFront }) {
+export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, onDelete, onOpenLink, onPickLink, store, library, docId, onNotice, kinds, onAddKind, backlinks, tagReading, onReadTag, onPin, float, onMove, onFront, syncMates, onImportCard, onUnlinkCard, otherDocs, allItems, docName }) {
   // 예전(사진을 아래 칸에 모아 둔) 메모는 처음 열 때 사진을 글 끝으로 옮김
   const [migrated] = useState(() => migrateMemo(memo))
-  const [initialText] = useState(() => migrated?.text ?? memo.text ?? '')
+  const [initialText, setInitialText] = useState(() => migrated?.text ?? memo.text ?? '')
+  const [editorKey, setEditorKey] = useState(0) // 다른 곳(같은 카드 맞추기 등)에서 글이 바뀌면 글 상자를 새로 그림
+  const lastText = useRef(initialText) // 이 글 상자가 마지막으로 보낸(또는 받은) 글
+  const [importing, setImporting] = useState(false) // 카드 가져오기 창
   const [viewing, setViewing] = useState(null) // 크게 보는 사진 { ids, index }
   const [cablePick, setCablePick] = useState(false) // Cable schedule 가져오기 창
   const [previewing, setPreviewing] = useState(null) // 미리 보는 관련 도면 { id, name, page, role }
@@ -78,7 +82,9 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
     const el = editorRef.current ?? lastEditor.current
     if (!pending.current || !el) return
     pending.current = false
-    onChangeRef.current({ text: htmlToMarkdown(el) })
+    const text = htmlToMarkdown(el)
+    lastText.current = text
+    onChangeRef.current({ text })
   }
   const onEdit = () => {
     lastEditor.current = editorRef.current
@@ -91,6 +97,15 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
     return () => flush()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // 글이 이 글 상자 밖에서 바뀌었으면(같은 카드를 다른 곳에서 고침, 카드 가져오기) 새 글로 다시 그림.
+  // 이 글 상자에 아직 안 보낸 고침이 있으면 그대로 둠 (곧 보내는 쪽이 이김)
+  useEffect(() => {
+    const t = memo.text ?? ''
+    if (t === lastText.current || pending.current) return
+    lastText.current = t
+    setInitialText(t)
+    setEditorKey((k) => k + 1)
+  }, [memo.text])
 
   // 사진 불러오기 → 주소 (못 불러오면 null)
   const loadPhoto = async (id) => {
@@ -420,6 +435,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
       {/* 계기 카드 칸 (계기 카드일 때만) */}
       {memo.inst && <InstFields memo={memo} onChange={onChange} kinds={kinds} onAddKind={onAddKind} reading={tagReading} onReadTag={onReadTag && (() => onReadTag(true))} compact={bottom} />}
       {memo.inst && <IssueFields key={memo.id} memo={memo} onChange={onChange} compact={bottom} />}
+      {memo.sync && <SyncBar mates={syncMates ?? []} library={library} onOpen={onOpenLink} onUnlink={onUnlinkCard} />}
 
       {/* 관련 도면 (여러 개) */}
       <RelatedDocs memo={memo} library={library} onChange={onChange} onOpen={(l) => (l.photo ? openPhotoLink(l) : setPreviewing(l))} onPick={onPickLink} compact={bottom} />
@@ -431,6 +447,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
         <ExcelFiles files={memo.files} onChangeFiles={(files) => onChange({ files })} loadBlob={loadBlob} />
         <div onBlur={flush}>
           <MemoEditor
+            key={editorKey}
             initial={initialText}
             editorRef={editorRef}
             apiRef={editorApi}
@@ -451,11 +468,11 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
       </div>
 
       {/* 아래: 사진 넣기, 지우기 */}
-      <div className="flex items-center gap-2 border-t border-ink-100 px-3 py-1.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-ink-100 px-3 py-1.5">
         <button
           onMouseDown={(e) => e.preventDefault() /* 글 속 커서 자리를 그대로 두어 그 자리에 넣음 */}
           onClick={() => fileRef.current?.click()}
-          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-ink-600 ring-1 ring-ink-300 hover:bg-ink-100"
+          className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-ink-600 ring-1 ring-ink-300 hover:bg-ink-100"
           title="사진 넣기 (복사한 사진은 Ctrl+V, 끌어다 놓기도 돼요)"
         >
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -476,7 +493,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
         />
         <button
           onClick={() => excelRef.current?.click()}
-          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-ink-600 ring-1 ring-ink-300 hover:bg-ink-100"
+          className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-ink-600 ring-1 ring-ink-300 hover:bg-ink-100"
           title="엑셀(.xlsx, .xlsm) 첨부. 시트와 행·열 범위를 정해 메모장에서 바로 볼 수 있어요 (끌어다 놓기도 돼요)"
         >
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -498,7 +515,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
         {memo.inst && (
           <button
             onClick={() => setCablePick(true)}
-            className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-ink-600 ring-1 ring-ink-300 hover:bg-ink-100"
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-ink-600 ring-1 ring-ink-300 hover:bg-ink-100"
             title="홈에 올려 둔 cable schedule 중 알맞은 것을 골라 이 계기 줄만 보기"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -507,8 +524,23 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
             Cable
           </button>
         )}
+        {memo.inst && onImportCard && (
+          <button
+            onClick={() => {
+              flush()
+              setImporting(true)
+            }}
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-ink-600 ring-1 ring-ink-300 hover:bg-ink-100"
+            title="다른 곳에 만든 같은 Tag 카드의 내용을 가져와 서로 맞추기 (어느 쪽에서 고쳐도 같아져요)"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 4v10M8 10l4 4 4-4M5 18h14" />
+            </svg>
+            카드 가져오기
+          </button>
+        )}
         <MemoHelp />
-        <button onClick={onDelete} className="ml-auto rounded px-2 py-0.5 text-xs text-danger-500 hover:bg-danger-50">
+        <button onClick={onDelete} className="ml-auto shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs text-danger-500 hover:bg-danger-50">
           박스 삭제
         </button>
       </div>
@@ -547,6 +579,20 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
         </>
       )}
 
+      {importing && (
+        <Suspense fallback={null}>
+          <CardImport
+            memo={memo}
+            docId={docId}
+            docName={docName}
+            items={allItems ?? []}
+            otherDocs={otherDocs}
+            library={library}
+            onImport={onImportCard}
+            onClose={() => setImporting(false)}
+          />
+        </Suspense>
+      )}
       {cablePick && (
         <CablePicker
           store={store}
@@ -596,6 +642,36 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
           }}
         />
       )}
+    </div>
+  )
+}
+
+// 같은 카드 묶음: 함께 맞추는 다른 카드들 (누르면 그 카드로), 연결 끊기
+function SyncBar({ mates, library, onOpen, onUnlink }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1 border-b border-ink-100 bg-brand-50/60 px-3 py-1.5 text-xs">
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 text-brand-600" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />
+      </svg>
+      <span className="mr-0.5 font-medium text-brand-700">{mates.length ? `같은 카드 ${mates.length}개와 맞춤` : '같은 카드와 맞춤'}</span>
+      {mates.map((x) => (
+        <button
+          key={`${x.docId}-${x.id}`}
+          onClick={() => onOpen?.({ id: x.docId, name: x.docName, page: x.page, item: x.id })}
+          title="그 카드로 가기"
+          className="max-w-44 truncate rounded-full bg-surface px-2 py-0.5 text-ink-700 ring-1 ring-ink-200 hover:bg-ink-100"
+        >
+          {x.here ? '이 도면' : (library?.aliases?.[x.docId] ?? x.docName)}
+          {x.page > 1 ? ` · ${x.page}쪽` : ''}
+        </button>
+      ))}
+      <button
+        onClick={onUnlink}
+        className="ml-auto rounded px-1.5 py-0.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+        title="이 카드만 맞추기에서 빼기 (내용은 그대로, 다른 카드들은 계속 서로 맞춰요)"
+      >
+        연결 끊기
+      </button>
     </div>
   )
 }

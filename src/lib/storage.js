@@ -206,6 +206,19 @@ export function listImageIds(docId) {
   return run('images', 'readonly', (images) => req2promise(images.index('docId').getAllKeys(docId)))
 }
 
+// 사진·첨부 파일의 주인 도면 바꾸기 (lib/cardSync.js)
+export function adoptImages(owner, ids) {
+  return run('images', 'readwrite', (images) =>
+    Promise.all(
+      ids.map((id) =>
+        req2promise(images.get(id)).then((r) => {
+          if (r && r.docId !== owner) images.put({ ...r, docId: owner })
+        }),
+      ),
+    ),
+  )
+}
+
 export function removeImages(docId, ids) {
   return run('images', 'readwrite', (images) => ids.forEach((k) => images.delete(k)))
 }
@@ -346,6 +359,7 @@ export const localStore = {
   getImage,
   listImageIds,
   removeImages,
+  adoptImages,
   listImages,
   getLibrary: async () => getLibrary(),
   saveLibrary: async (lib) => saveLibrary(lib),
