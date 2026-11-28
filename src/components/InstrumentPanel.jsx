@@ -1,6 +1,6 @@
 import { withoutTrashed } from '../lib/trash'
 import { useEffect, useMemo, useState } from 'react'
-import { INST_STATUSES, compareTags, doneDates, fmtDay, instDone, downloadInstCsv, findTags, guessKind, instRows, kindDesc, statusOf, tagKey } from '../lib/instrument'
+import { INST_STATUSES, compareTags, doneDates, fmtDay, instDone, downloadInstXlsx, findTags, guessKind, instRows, kindDesc, statusOf, tagKey } from '../lib/instrument'
 import { textHas } from '../lib/textIndex'
 import { useIndexerStatus } from '../lib/indexer'
 
@@ -396,9 +396,17 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
         <span className="text-xs text-ink-400">{scope === 'all' ? '모든 도면' : '이 도면'} · 누르면 그 자리로, 두 번 누르면 메모장 열기</span>
         <button
           disabled={!rows.length}
-          onClick={() => downloadInstCsv(rows, scope === 'all' ? '전체' : docName.replace(/\.pdf$/i, ''))}
+          onClick={() =>
+            downloadInstXlsx(rows, scope === 'all' ? '전체' : docName.replace(/\.pdf$/i, ''), [
+              ['범위', scope === 'all' ? '모든 도면' : docName],
+              ['찾기', query.trim()],
+              ['상태', status ? statusOf(status).label : ''],
+              ['Issue', issueOnly ? 'Issue 만' : ''],
+              ['Type', noType ? 'Type 없음' : ''],
+            ])
+          }
           className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-ink-600 ring-1 ring-ink-300 hover:bg-ink-100 disabled:opacity-40"
-          title="보이는 줄을 엑셀에서 열 수 있는 CSV 파일로 저장"
+          title="보이는 줄을 엑셀(.xlsx) 파일로 저장"
         >
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />

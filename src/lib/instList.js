@@ -188,7 +188,7 @@ export function parseCsv(text) {
 
 // 제목 칸 글 → 어느 열인지 ('tag' | 'desc' | 'type' | null). 영문·한글만 남겨 소문자로 비교
 const HEAD_LEN = 30
-function headKind(cell) {
+export function headKind(cell) {
   const c = String(cell ?? '').toLowerCase().replace(/[^a-z가-힣]/g, '')
   if (!c || c.length > HEAD_LEN) return null
   if (/^(tag|tagno|tagnumber|tagname|태그|태그번호)$/.test(c) || /^(inst|instrument|equipment|equip|item)tag(no|number|name)?$/.test(c)) return 'tag'
@@ -268,6 +268,16 @@ export async function readInstFile(file) {
   }
   if (/\.xls$/i.test(file.name)) throw new Error('예전 엑셀(.xls)은 못 읽어요. CSV 로 저장해서 올려 주세요.')
   return rowsFromTable(parseCsv(decode(await file.arrayBuffer())))
+}
+
+// 올린 파일 → 시트 표 [{ sheet, data, hidden }] (CSV 는 시트 하나). 다른 기능(상태 일괄 변경)도 씀
+export async function readTables(file) {
+  if (/\.xls[xm]$/i.test(file.name)) {
+    const { parseXlsx } = await import('./xlsx')
+    return (await parseXlsx(file)).map((s) => ({ sheet: s.sheet, data: s.data ?? [], hidden: s.hidden }))
+  }
+  if (/\.xls$/i.test(file.name)) throw new Error('예전 엑셀(.xls)은 못 읽어요. CSV 나 .xlsx 로 저장해서 올려 주세요.')
+  return [{ sheet: file.name, data: parseCsv(decode(await file.arrayBuffer())), hidden: false }]
 }
 
 // ---------- 내보내기 ----------

@@ -4,6 +4,7 @@ import { useInstList } from '../lib/instList'
 import { convertTyped, hasHangul } from '../lib/hangulKeys'
 import { useImageUrl } from '../lib/images'
 import BoxIcon from './BoxIcon'
+import CopyButton from './CopyButton'
 import { addIssue, clearIssue, clearedIssues, editIssue, fmtIssueDay, hasIssue, openIssues, setIssueFlag } from '../lib/issues'
 
 // 메모장 안의 계기 카드 칸: Tag. No, Description, 종류, 상태
@@ -184,6 +185,7 @@ export function InstFields({ memo, onChange, kinds, onAddKind, reading, onReadTa
     <label className={`flex min-w-0 items-center gap-2 ${compact ? 'flex-[1_1_18rem]' : ''}`}>
       <span className={`${label} ${lw} shrink-0`}>Tag. No</span>
       <TagInput tag={inst.tag ?? ''} onTag={setTag} placeholder={reading ? '박스 글자 읽는 중…' : 'FT-1001'} />
+      <CopyButton text={inst.tag} label="Tag. No 복사" />
       {readBtn}
       {compact && listMark}
     </label>
