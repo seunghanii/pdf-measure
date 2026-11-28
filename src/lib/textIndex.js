@@ -241,6 +241,15 @@ export function textHas(text, query) {
   return tokens.every((tok) => t.includes(tok))
 }
 
+// 많은 줄을 같은 검색어로 거를 때: 검색어는 한 번만 나누고, 줄 글은 미리 searchKey 로 다듬어 둠
+// (글자 칠 때마다 줄마다 글을 다시 다듬지 않게). 검색어가 비면 null
+export const searchKey = (text) => norm(text ?? '')
+export function keyMatcher(query) {
+  const tokens = queryTokens(query)
+  if (!tokens.length) return null
+  return (key) => tokens.every((tok) => key.includes(tok))
+}
+
 // 검색어 부분을 강조하려고 나눔 → [[글, 찾은 부분인지], ...] (조각 여러 개, 띄어쓰기·기호 무시하고 찾은 것도 처리)
 export function splitMatch(text, query) {
   const tokens = queryTokens(query)

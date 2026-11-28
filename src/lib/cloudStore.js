@@ -308,7 +308,8 @@ export function createCloudStore(supabase, user) {
     // 돌려주는 값: 새 저장 시각
     // 이 창이 바로 전에 저장한 것이 서버에 그대로 있으면(저장 시각 expect 가 그때 받은 시각) 바뀐 곳만 보냄 (lib/statePatch.js).
     // 처음 저장, 다른 기기와 합친 뒤, 실패한 뒤, 서버에 함수가 없을 때는 예전처럼 통째로 저장.
-    saveState(id, state, { expect } = {}) {
+    // json: state 를 JSON.stringify 한 글 (자동 저장이 같은 내용인지 보려고 이미 만든 것, 있으면 다시 만들지 않음)
+    saveState(id, state, { expect, json } = {}) {
       const summary = summarize(state)
       const at = new Date().toISOString()
       const conflict = () => {
@@ -319,14 +320,17 @@ export function createCloudStore(supabase, user) {
       return track(
         (async () => {
           // 서버에 들어가는 모양 그대로 (undefined 등이 빠진 것)
-          const tree = JSON.parse(JSON.stringify({ ...state, summary }))
+          const summaryJson = JSON.stringify(summary)
+          const stateJson = json ?? JSON.stringify(state)
+          const tree = { ...JSON.parse(stateJson), summary: JSON.parse(summaryJson) }
+          const treeSize = stateJson.length + summaryJson.length
           const prev = lastSaved.get(id)
           lastSaved.delete(id) // 아래에서 성공해야 다시 넣음
           let done = false
           if (patchable && prev && expect != null && sameTime(prev.at, expect) && prev.n < PATCH_RUN) {
             const ops = diffState(prev.tree, tree)
             // 거의 다 바뀌었으면 통째로 보내는 편이 나음
-            if (ops && JSON.stringify(ops).length < JSON.stringify(tree).length * 0.5) {
+            if (ops && JSON.stringify(ops).length < treeSize * 0.5) {
               const { data, error } = await supabase.rpc('patch_document_state', { p_file_key: id, p_expect: expect, p_at: at, p_ops: ops })
               if (!error) {
                 if (!data) throw conflict()

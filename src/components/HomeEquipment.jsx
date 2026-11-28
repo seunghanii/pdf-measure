@@ -4,7 +4,7 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { INST_STATUSES, compareTags, doneDates, downloadInstXlsx, fmtDay, instDone, kindDesc, statusOf } from '../lib/instrument'
 import { displayName } from '../lib/library'
-import { textHas } from '../lib/textIndex'
+import { keyMatcher, searchKey } from '../lib/textIndex'
 import { useInstList } from '../lib/instList'
 import { useCables } from '../lib/cableSchedule'
 import { systemOf } from '../lib/progress'
@@ -55,16 +55,16 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
     const rows = []
     for (const d of list ?? []) {
       const docName = displayName(library, d.id, d.name)
-      for (const r of d.summary?.inst ?? []) rows.push({ ...r, doc: d, docId: d.id, docName })
+      for (const r of d.summary?.inst ?? []) rows.push({ ...r, doc: d, docId: d.id, docName, _q: searchKey([r.tag, r.desc, r.kind, kindDesc(r.tag), docName].join(' ')) })
     }
     return rows.sort(compareTags)
   }, [list, library])
   const kinds = useMemo(() => [...new Set(all.map((r) => r.kind).filter(Boolean))].sort(), [all])
 
   const matched = useMemo(() => {
-    const q = query.trim()
+    const hit = keyMatcher(query)
     const inGroup = (r) => !group || (group.type === 'sys' ? systemOf(r.tag) === group.key : r.docId === group.key)
-    return all.filter((r) => inGroup(r) && (!kind || r.kind === kind) && (!q || textHas([r.tag, r.desc, r.kind, kindDesc(r.tag), r.docName].join(' '), q)))
+    return all.filter((r) => inGroup(r) && (!kind || r.kind === kind) && (!hit || hit(r._q)))
   }, [all, query, kind, group])
   const counts = useMemo(() => {
     const c = new Map()

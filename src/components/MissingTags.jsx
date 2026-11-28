@@ -2,10 +2,12 @@
 // 시스템·Type·찾기로 거르고 엑셀로 받기. 카드 태그는 Inst list 찾기 규칙(lookupTag)으로 맞춤 (lib/progress.js)
 import { useMemo, useState } from 'react'
 import { compareKeys, missingTags, systemOf } from '../lib/progress'
-import { textHas } from '../lib/textIndex'
+import { keyMatcher, searchKey } from '../lib/textIndex'
 import CopyButton from './CopyButton'
 
 const PAGE = 300
+const byTag = new Intl.Collator('ko', { numeric: true })
+const sortByTag = (rows) => [...rows].sort((a, b) => byTag.compare(a.tag, b.tag))
 
 export default function MissingTags({ all, listRows, initialSys = null, onOpenInstList }) {
   const [sys, setSys] = useState(initialSys ?? '')
@@ -13,15 +15,12 @@ export default function MissingTags({ all, listRows, initialSys = null, onOpenIn
   const [query, setQuery] = useState('')
   const [shown, setShown] = useState(PAGE)
 
-  const missing = useMemo(() => missingTags(listRows, all).map((r) => ({ ...r, sys: systemOf(r.tag) })), [listRows, all])
+  const missing = useMemo(() => sortByTag(missingTags(listRows, all)).map((r) => ({ ...r, sys: systemOf(r.tag), _q: searchKey(`${r.tag} ${r.desc} ${r.type}`) })), [listRows, all])
   const systems = useMemo(() => [...new Set(missing.map((r) => r.sys))].sort(compareKeys), [missing])
   const kinds = useMemo(() => [...new Set(missing.map((r) => r.type).filter(Boolean))].sort(), [missing])
   const rows = useMemo(() => {
-    const q = query.trim()
-    const collator = new Intl.Collator('ko', { numeric: true })
-    return missing
-      .filter((r) => (!sys || r.sys === sys) && (!kind || r.type === kind) && (!q || textHas(`${r.tag} ${r.desc} ${r.type}`, q)))
-      .sort((a, b) => collator.compare(a.tag, b.tag))
+    const hit = keyMatcher(query)
+    return missing.filter((r) => (!sys || r.sys === sys) && (!kind || r.type === kind) && (!hit || hit(r._q)))
   }, [missing, sys, kind, query])
 
   const exportXlsx = async () => {
