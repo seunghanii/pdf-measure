@@ -1,3 +1,4 @@
+import Dialog from './Dialog'
 import { useMemo, useRef, useState } from 'react'
 import { downloadCsv, instListCsv, listKey, readInstFile, replaceInstList, useInstList } from '../lib/instList'
 
@@ -136,19 +137,13 @@ export default function InstListDialog({ store, onClose }) {
 
   const btn = 'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50'
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      onMouseDown={onClose}
-      onKeyDown={(e) => e.key === 'Escape' && (pending ? setPending(null) : onClose())}
-      {...dragProps}
+    <Dialog
+      onClose={onClose}
+      onEscape={() => (pending ? setPending(null) : onClose())}
+      labelledBy="inst-list-title"
+      overlayProps={dragProps}
+      className={`flex max-h-full w-full max-w-2xl flex-col rounded-2xl bg-surface p-5 shadow-xl ${dragOver ? 'ring-4 ring-brand-300' : ''}`}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="inst-list-title"
-        onMouseDown={(e) => e.stopPropagation()}
-        className={`flex max-h-full w-full max-w-2xl flex-col rounded-2xl bg-surface p-5 shadow-xl ${dragOver ? 'ring-4 ring-brand-300' : ''}`}
-      >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 id="inst-list-title" className="text-lg font-semibold text-ink-900">
@@ -268,7 +263,6 @@ export default function InstListDialog({ store, onClose }) {
             </div>
           </>
         )}
-      </div>
-    </div>
+    </Dialog>
   )
 }

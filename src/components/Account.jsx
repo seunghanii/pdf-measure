@@ -1,3 +1,4 @@
+import Dialog from './Dialog'
 import { useEffect, useRef, useState } from 'react'
 import { authErrorMessage, changePassword, sendPasswordReset, signIn } from '../lib/supabase'
 import { localStore } from '../lib/storage'
@@ -181,13 +182,7 @@ export function PasswordDialog({ recovery, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onMouseDown={onClose}>
-      <form
-        onSubmit={submit}
-        onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === 'Escape' && onClose()}
-        className="w-full max-w-sm rounded-xl bg-surface p-5 shadow-2xl"
-      >
+    <Dialog as="form" z="z-40" onClose={onClose} label={recovery ? '새 비밀번호 정하기' : '비밀번호 바꾸기'} panelProps={{ onSubmit: submit }} className="w-full max-w-sm rounded-xl bg-surface p-5 shadow-2xl">
         <h2 className="text-lg font-bold">{recovery ? '새 비밀번호 정하기' : '비밀번호 바꾸기'}</h2>
         {done ? (
           <p className="mt-3 rounded-md bg-ok-50 px-3 py-2 text-sm text-ok-800">비밀번호를 바꿨어요.</p>
@@ -221,8 +216,7 @@ export function PasswordDialog({ recovery, onClose }) {
             </button>
           )}
         </div>
-      </form>
-    </div>
+    </Dialog>
   )
 }
 

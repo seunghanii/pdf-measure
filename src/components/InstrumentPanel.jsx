@@ -1,7 +1,9 @@
 import { withoutTrashed } from '../lib/trash'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { INST_STATUSES, compareTags, doneDates, fmtDay, instDone, downloadInstXlsx, findTags, guessKind, instRows, kindDesc, statusOf, tagKey } from '../lib/instrument'
-import { keyMatcher, searchKey, textHas } from '../lib/textIndex'
+import { textHas } from '../lib/textIndex'
+import { equipSearchKey, useEquipFilter } from '../lib/equipFilter'
+import EquipStatusChips from './EquipStatusChips'
 import { useIndexerStatus } from '../lib/indexer'
 
 // 계기 목록 창 (도면 왼쪽에 떠 있음, 열어 둔 채로 도면을 볼 수 있게. 좁은 화면은 화면 가득)
@@ -214,9 +216,6 @@ const PAGE = 200 // 한 번에 그리는 줄 수
 // ---------- 계기 목록 ----------
 function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, onSetStatus, onSetKind, onAddKind, kinds = [], onFind }) {
   const [scope, setScope] = useState('doc') // 'doc' 이 도면 | 'all' 모든 도면
-  const [query, setQuery] = useState('')
-  const [status, setStatus] = useState(null) // null: 전체
-  const [issueOnly, setIssueOnly] = useState(false) // 이슈 체크가 켜진 것만
   const [noType, setNoType] = useState(false) // Type 이 빈 것만
   const [others, setOthers] = useState(null) // 다른 도면들의 계기 줄 (모든 도면을 처음 고를 때 받음)
 
@@ -240,25 +239,14 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
     }
   }, [scope, others, store, docId])
 
-  const here = useMemo(() => instRows(measurements).map((r) => ({ ...r, docId, docName })), [measurements, docId, docName])
-  const all = useMemo(() => (scope === 'all' ? [...here, ...(others ?? [])] : here).sort(compareTags), [scope, here, others])
-  // 찾기용 글은 줄마다 한 번만 다듬어 둠 (글자 칠 때마다 다시 하지 않게)
-  const keys = useMemo(() => {
-    const m = new Map()
-    for (const r of all) m.set(r, searchKey([r.tag, r.desc, r.kind, kindDesc(r.tag), r.docName, ...r.docs.map((d) => `${d.role} ${d.name}`)].join(' ')))
-    return m
-  }, [all])
+  // 찾기용 글(_q)은 줄마다 한 번만 다듬어 둠 (글자 칠 때마다 다시 하지 않게)
+  const withKey = (r) => ({ ...r, _q: equipSearchKey(r, ...r.docs.map((d) => `${d.role} ${d.name}`)) })
+  const here = useMemo(() => instRows(measurements).map((r) => withKey({ ...r, docId, docName })), [measurements, docId, docName])
+  const otherRows = useMemo(() => (others ?? []).map(withKey), [others])
+  const all = useMemo(() => (scope === 'all' ? [...here, ...otherRows] : here).sort(compareTags), [scope, here, otherRows])
 
-  const matched = useMemo(() => {
-    const hit = keyMatcher(query)
-    return hit ? all.filter((r) => hit(keys.get(r))) : all
-  }, [all, keys, query])
-  const counts = useMemo(() => {
-    const c = new Map()
-    for (const r of matched) c.set(r.status, (c.get(r.status) ?? 0) + 1)
-    return c
-  }, [matched])
-  const issueCount = matched.filter((r) => r.issue).length
+  const filter = useEquipFilter(all)
+  const { query, setQuery, status, issueOnly, matched, counts, done } = filter
   const noTypeCount = matched.filter((r) => !r.kind).length
   // 'Type 없음' 으로 거른 채 Type 을 고르면 그 줄이 바로 사라지지 않게: 거르기를 켠 때 빈 줄을 기억
   const [noTypeIds, setNoTypeIds] = useState(null)
@@ -266,10 +254,7 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
     setNoTypeIds(noType ? null : new Set(matched.filter((r) => !r.kind).map((r) => `${r.docId}-${r.id}`)))
     setNoType(!noType)
   }
-  const rows = matched.filter(
-    (r) => (!status || r.status === status) && (!issueOnly || r.issue) && (!noType || !r.kind || noTypeIds?.has(`${r.docId}-${r.id}`)),
-  )
-  const done = counts.get('checked') ?? 0
+  const rows = noType ? filter.rows.filter((r) => !r.kind || noTypeIds?.has(`${r.docId}-${r.id}`)) : filter.rows
   // 줄이 많으면 PAGE 줄씩 그림 (거르기를 바꾸면 처음부터)
   const sig = [scope, query, status, issueOnly, noType].join('|')
   const [page, setPage] = useState({ sig, n: PAGE })
@@ -311,34 +296,7 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
         </div>
         {/* 상태별 개수 (누르면 그 상태만) + 진행률 */}
         <div className="flex flex-wrap items-center gap-1">
-          <button
-            onClick={() => setStatus(null)}
-            className={`rounded-full px-2 py-0.5 text-xs font-medium ${status === null ? 'bg-ink-800 text-surface' : 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-50'}`}
-          >
-            전체 {matched.length}
-          </button>
-          {INST_STATUSES.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => setStatus((cur) => (cur === s.id ? null : s.id))}
-              aria-pressed={status === s.id}
-              className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${status === s.id ? 'text-white' : 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-50'}`}
-              style={status === s.id ? { background: s.color } : undefined}
-            >
-              {status !== s.id && <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />}
-              {s.label} <span className="tabular-nums">{counts.get(s.id) ?? 0}</span>
-            </button>
-          ))}
-          {(issueCount > 0 || issueOnly) && (
-            <button
-              onClick={() => setIssueOnly((v) => !v)}
-              aria-pressed={issueOnly}
-              title="이슈 체크가 켜진 Equipment 만"
-              className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${issueOnly ? 'bg-danger-600 text-white' : 'text-danger-700 ring-1 ring-danger-200 hover:bg-danger-50'}`}
-            >
-              Issue <span className="tabular-nums">{issueCount}</span>
-            </button>
-          )}
+          <EquipStatusChips filter={filter} size="sm">
           {(noTypeCount > 0 || noType) && (
             <button
               onClick={toggleNoType}
@@ -349,6 +307,7 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
               Type 없음 <span className="tabular-nums">{noTypeCount}</span>
             </button>
           )}
+          </EquipStatusChips>
         </div>
         {matched.length > 0 && (
           <div className="flex items-center gap-2 text-xs text-ink-500">
@@ -469,9 +428,7 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
           onClick={() =>
             downloadInstXlsx(rows, scope === 'all' ? '전체' : docName.replace(/\.pdf$/i, ''), [
               ['범위', scope === 'all' ? '모든 도면' : docName],
-              ['찾기', query.trim()],
-              ['상태', status ? statusOf(status).label : ''],
-              ['Issue', issueOnly ? 'Issue 만' : ''],
+              ...filter.conditions,
               ['Type', noType ? 'Type 없음' : ''],
             ])
           }

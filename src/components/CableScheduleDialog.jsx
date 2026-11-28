@@ -1,3 +1,4 @@
+import Dialog from './Dialog'
 import { useRef, useState } from 'react'
 import { addCable, readCableFile, removeCable, updateCable, useCables } from '../lib/cableSchedule'
 
@@ -81,14 +82,12 @@ export default function CableScheduleDialog({ store, onClose }) {
 
   const btn = 'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50'
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={onClose} onKeyDown={(e) => e.key === 'Escape' && onClose()} {...dragProps}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cable-title"
-        onMouseDown={(e) => e.stopPropagation()}
-        className={`flex max-h-full w-full max-w-2xl flex-col overflow-y-auto rounded-2xl bg-surface p-5 shadow-xl ${dragOver ? 'ring-4 ring-brand-300' : ''}`}
-      >
+    <Dialog
+      onClose={onClose}
+      labelledBy="cable-title"
+      overlayProps={dragProps}
+      className={`flex max-h-full w-full max-w-2xl flex-col overflow-y-auto rounded-2xl bg-surface p-5 shadow-xl ${dragOver ? 'ring-4 ring-brand-300' : ''}`}
+    >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 id="cable-title" className="text-lg font-semibold text-ink-900">
@@ -184,7 +183,6 @@ export default function CableScheduleDialog({ store, onClose }) {
             </li>
           ))}
         </ul>
-      </div>
-    </div>
+    </Dialog>
   )
 }

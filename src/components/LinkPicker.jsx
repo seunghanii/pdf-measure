@@ -1,3 +1,4 @@
+import Dialog from './Dialog'
 import { pageLogV } from '../lib/pageLinks'
 import { withoutTrashed } from '../lib/trash'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -190,14 +191,15 @@ export default function LinkPicker({ store, currentId, currentName, library, onI
   const pickBox = () => chosen && onPickBox({ id: chosen.id, name: chosen.name, role: role.trim(), page: pageNo })
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onMouseDown={onCancel} {...dropProps}>
-      <form
-        onSubmit={submit}
-        onPaste={onPaste}
-        onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === 'Escape' && onCancel()}
-        className={`relative flex max-h-[80vh] w-full max-w-md flex-col rounded-xl bg-surface p-5 shadow-2xl ${dropping ? 'ring-4 ring-brand-400' : ''}`}
-      >
+    <Dialog
+      as="form"
+      z="z-40"
+      onClose={onCancel}
+      label="관련 도면 연결"
+      overlayProps={dropProps}
+      panelProps={{ onSubmit: submit, onPaste }}
+      className={`relative flex max-h-[80vh] w-full max-w-md flex-col rounded-xl bg-surface p-5 shadow-2xl ${dropping ? 'ring-4 ring-brand-400' : ''}`}
+    >
         {dropping && (
           <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand-500 bg-brand-50/90 text-brand-700">
             <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -438,8 +440,7 @@ export default function LinkPicker({ store, currentId, currentName, library, onI
             연결
           </button>
         </div>
-      </form>
-    </div>
+    </Dialog>
   )
 }
 

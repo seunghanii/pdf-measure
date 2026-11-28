@@ -1,3 +1,4 @@
+import Dialog from './Dialog'
 import { useEffect, useRef, useState } from 'react'
 import { loadPdf } from '../lib/pdf'
 import { MAX_UPLOAD_BYTES } from '../lib/cloudStore'
@@ -161,12 +162,14 @@ export default function RevisionDialog({ pdfDoc, store, docId, current, revision
   const r = pick?.report
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onMouseDown={() => !busy && onCancel()} {...dropProps}>
-      <div
-        onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === 'Escape' && !busy && onCancel()}
-        className="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-xl bg-surface shadow-2xl"
-      >
+    <Dialog
+      z="z-40"
+      onClose={onCancel}
+      canClose={!busy}
+      label={pick?.newPdf ? '개정판으로 바꾸기' : '도면 개정'}
+      overlayProps={dropProps}
+      className="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-xl bg-surface shadow-2xl"
+    >
         <div className="border-b border-ink-100 px-5 py-4">
           <h2 className="text-lg font-bold text-ink-900">{pick?.newPdf ? '개정판으로 바꾸기' : '도면 개정'}</h2>
           <p className="mt-1 text-sm text-ink-500">
@@ -372,8 +375,7 @@ export default function RevisionDialog({ pdfDoc, store, docId, current, revision
             </button>
           )}
         </div>
-      </div>
-    </div>
+    </Dialog>
   )
 }
 

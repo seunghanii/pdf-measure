@@ -1,3 +1,4 @@
+import Dialog from './Dialog'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { displayName, folderLabel, folderSubtree, folderTree } from '../lib/library'
 import { textHas } from '../lib/textIndex'
@@ -91,15 +92,15 @@ export default function OpenDocPicker({ recent, library, openIds, activeId, onOp
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center bg-black/40 p-4 pt-[10vh]" onMouseDown={onClose} {...dropProps}>
-      <div
-        role="dialog"
-        aria-label="도면 고르기"
-        onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={onKeyDown}
-        onPaste={(e) => e.stopPropagation()}
-        className={`relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-xl bg-surface p-5 shadow-2xl ${dropping ? 'ring-4 ring-brand-400' : ''}`}
-      >
+    <Dialog
+      z="z-40"
+      align="top"
+      onClose={onClose}
+      label="도면 고르기"
+      overlayProps={dropProps}
+      panelProps={{ onKeyDown, onPaste: (e) => e.stopPropagation() }}
+      className={`relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-xl bg-surface p-5 shadow-2xl ${dropping ? 'ring-4 ring-brand-400' : ''}`}
+    >
         {dropping && (
           <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand-500 bg-brand-50/90 text-brand-700">
             <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -208,7 +209,6 @@ export default function OpenDocPicker({ recent, library, openIds, activeId, onOp
           <span className="font-normal text-ink-400">(끌어 놓아도 돼요{folder ? ' · 고른 폴더에 저장' : ''})</span>
         </button>
         <p className="mt-2 text-xs text-ink-400">누르면 새 탭으로 열려요 · ↑↓ 로 고르고 Enter · Esc 닫기</p>
-      </div>
-    </div>
+    </Dialog>
   )
 }

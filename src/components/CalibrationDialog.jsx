@@ -1,3 +1,4 @@
+import Dialog from './Dialog'
 import { useState } from 'react'
 import { UNITS, parseNumber } from '../lib/units'
 
@@ -13,13 +14,7 @@ export default function CalibrationDialog({ defaultUnit, initial, onCancel, onCo
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onMouseDown={onCancel}>
-      <form
-        onSubmit={submit}
-        onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === 'Escape' && onCancel()}
-        className="w-full max-w-sm rounded-xl bg-surface p-5 shadow-2xl"
-      >
+    <Dialog as="form" z="z-40" onClose={onCancel} label={initial ? '기준 길이 수정' : '기준 길이 입력'} panelProps={{ onSubmit: submit }} className="w-full max-w-sm rounded-xl bg-surface p-5 shadow-2xl">
         <h2 className="text-lg font-bold">{initial ? '기준 길이 수정' : '기준 길이 입력'}</h2>
         <p className="mt-1 text-sm text-ink-500">
           {initial ? '기준선' : '방금 그은 선'}의 <b>실제 길이</b>를 입력하세요. 도면에 적힌 치수(예: 5000)를 그대로 넣으면 돼요.
@@ -59,7 +54,6 @@ export default function CalibrationDialog({ defaultUnit, initial, onCancel, onCo
             {initial ? '수정' : '기준으로 설정'}
           </button>
         </div>
-      </form>
-    </div>
+    </Dialog>
   )
 }

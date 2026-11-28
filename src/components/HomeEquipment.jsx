@@ -2,9 +2,10 @@
 // Tag. No·Description·Type 칸을 누르면 그 자리로 가면서 Equipment 카드도 바로 엶.
 // 도면 목록 요약(summary.inst)만 읽음 (상태 바꾸기는 도면 안 카드에서). Inst list·Cable schedule 설정도 여기서.
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { INST_STATUSES, compareTags, doneDates, downloadInstXlsx, fmtDay, instDone, kindDesc, statusOf } from '../lib/instrument'
+import { compareTags, doneDates, downloadInstXlsx, fmtDay, instDone, statusOf } from '../lib/instrument'
 import { displayName } from '../lib/library'
-import { keyMatcher, searchKey } from '../lib/textIndex'
+import { equipSearchKey, useEquipFilter } from '../lib/equipFilter'
+import EquipStatusChips from './EquipStatusChips'
 import { useInstList } from '../lib/instList'
 import { useCables } from '../lib/cableSchedule'
 import { systemOf } from '../lib/progress'
@@ -34,17 +35,11 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
   const [group, setGroup] = useState(prev?.group ?? null) // 진척 현황에서 고른 시스템·도면 { type: 'sys'|'doc', key, label }
   const [missingSys, setMissingSys] = useState(null)
   const [bulkOpen, setBulkOpen] = useState(false)
-  const [query, setQuery] = useState(prev?.query ?? '')
-  const [status, setStatus] = useState(() => (prev ? prev.status : initialFilter && initialFilter !== 'issue' && initialFilter !== 'progress' ? initialFilter : null))
-  const [issueOnly, setIssueOnly] = useState(prev ? prev.issueOnly : initialFilter === 'issue')
   const [kind, setKind] = useState(prev?.kind ?? '')
   const [shown, setShown] = useState(prev?.shown ?? PAGE)
   const scrollRef = useRef(null)
   const scrollTop = useRef(prev?.scrollTop ?? 0)
   const restoring = useRef(!!prev?.scrollTop) // 되살릴 스크롤이 남았는지
-  useEffect(() => {
-    kept = { filter: initialFilter ?? null, tab, group, query, status, issueOnly, kind, shown, scrollTop: scrollTop.current }
-  }, [initialFilter, tab, group, query, status, issueOnly, kind, shown])
   const [instListOpen, setInstListOpen] = useState(false)
   const [cableOpen, setCableOpen] = useState(false)
   const listRows = useInstList().rows
@@ -55,25 +50,29 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
     const rows = []
     for (const d of list ?? []) {
       const docName = displayName(library, d.id, d.name)
-      for (const r of d.summary?.inst ?? []) rows.push({ ...r, doc: d, docId: d.id, docName, _q: searchKey([r.tag, r.desc, r.kind, kindDesc(r.tag), docName].join(' ')) })
+      for (const r of d.summary?.inst ?? []) {
+        const row = { ...r, doc: d, docId: d.id, docName }
+        row._q = equipSearchKey(row)
+        rows.push(row)
+      }
     }
     return rows.sort(compareTags)
   }, [list, library])
   const kinds = useMemo(() => [...new Set(all.map((r) => r.kind).filter(Boolean))].sort(), [all])
 
-  const matched = useMemo(() => {
-    const hit = keyMatcher(query)
+  const base = useMemo(() => {
     const inGroup = (r) => !group || (group.type === 'sys' ? systemOf(r.tag) === group.key : r.docId === group.key)
-    return all.filter((r) => inGroup(r) && (!kind || r.kind === kind) && (!hit || hit(r._q)))
-  }, [all, query, kind, group])
-  const counts = useMemo(() => {
-    const c = new Map()
-    for (const r of matched) c.set(r.status, (c.get(r.status) ?? 0) + 1)
-    return c
-  }, [matched])
-  const issueCount = matched.filter((r) => r.issue).length
-  const rows = matched.filter((r) => (!status || r.status === status) && (!issueOnly || r.issue))
-  const done = counts.get('checked') ?? 0
+    return group || kind ? all.filter((r) => inGroup(r) && (!kind || r.kind === kind)) : all
+  }, [all, kind, group])
+  const filter = useEquipFilter(base, {
+    query: prev?.query,
+    status: prev ? prev.status : initialFilter && initialFilter !== 'issue' && initialFilter !== 'progress' ? initialFilter : null,
+    issueOnly: prev ? prev.issueOnly : initialFilter === 'issue',
+  })
+  const { query, setQuery, status, setStatus, issueOnly, setIssueOnly, matched, rows, done } = filter
+  useEffect(() => {
+    kept = { filter: initialFilter ?? null, tab, group, query, status, issueOnly, kind, shown, scrollTop: scrollTop.current }
+  }, [initialFilter, tab, group, query, status, issueOnly, kind, shown])
 
   // 돌아왔을 때 스크롤 되살리기 (목록이 늦게 오면 줄이 생긴 뒤에 한 번)
   useLayoutEffect(() => {
@@ -97,13 +96,10 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
   const exportList = () =>
     downloadInstXlsx(rows, group ? group.label.replace(/\.pdf$/i, '') : '전체', [
       [group?.type === 'doc' ? '도면' : '시스템', group?.label ?? ''],
-      ['찾기', query.trim()],
-      ['상태', status ? statusOf(status).label : ''],
-      ['Issue', issueOnly ? 'Issue 만' : ''],
+      ...filter.conditions,
       ['Type', kind],
     ])
 
-  const chip = (on) => `flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:py-2 ${on ? 'text-white' : 'bg-surface text-ink-600 ring-1 ring-ink-200 hover:bg-ink-50'}`
 
   return (
     <div className="mx-auto flex w-full max-w-[100rem] min-h-0 flex-col gap-4">
@@ -192,20 +188,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
             </button>
           </span>
         )}
-        <button onClick={() => setStatus(null)} className={chip(status === null)} style={status === null ? { background: 'var(--color-ink-800)' } : undefined}>
-          전체 <span className="tabular-nums">{matched.length}</span>
-        </button>
-        {INST_STATUSES.map((s) => (
-          <button key={s.id} onClick={() => setStatus((c) => (c === s.id ? null : s.id))} aria-pressed={status === s.id} className={chip(status === s.id)} style={status === s.id ? { background: s.color } : undefined}>
-            {status !== s.id && <span className="h-2 w-2 rounded-full" style={{ background: s.color }} aria-hidden="true" />}
-            {s.label} <span className="tabular-nums">{counts.get(s.id) ?? 0}</span>
-          </button>
-        ))}
-        {(issueCount > 0 || issueOnly) && (
-          <button onClick={() => setIssueOnly((v) => !v)} aria-pressed={issueOnly} className={issueOnly ? chip(true) + ' bg-danger-600' : 'flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium text-danger-700 ring-1 ring-danger-200 hover:bg-danger-50 pointer-coarse:py-2'}>
-            Issue <span className="tabular-nums">{issueCount}</span>
-          </button>
-        )}
+        <EquipStatusChips filter={filter} size="md">
         {kinds.length > 0 && (
           <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Type" className="rounded-full border border-ink-200 bg-surface px-3 py-1 text-sm text-ink-700">
             <option value="">Type 전체</option>
@@ -216,6 +199,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
             ))}
           </select>
         )}
+        </EquipStatusChips>
       </div>
 
       <div ref={scrollRef} onScroll={onScroll} className="min-h-0 overflow-auto rounded-xl bg-surface shadow-xs ring-1 ring-ink-200">
