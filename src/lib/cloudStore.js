@@ -462,6 +462,18 @@ export function createCloudStore(supabase, user) {
       return rows.map((r) => r.file_key.slice(IMAGE_PREFIX.length))
     },
 
+    // 사진·첨부 파일의 주인 도면 바꾸기 (같은 Equipment 카드끼리 같이 쓰는 파일, lib/cardSync.js)
+    adoptImages(owner, ids) {
+      if (!ids.length) return Promise.resolve()
+      const keys = ids.map((id) => IMAGE_PREFIX + id)
+      return track(
+        (async () => {
+          for (let i = 0; i < keys.length; i += 50)
+            check(await table().update({ name: owner }).eq('user_id', uid).eq('size', 0).neq('name', owner).in('file_key', keys.slice(i, i + 50)).select('file_key'))
+        })(),
+      )
+    },
+
     removeImages(docId, ids) {
       if (!ids.length) return Promise.resolve()
       const keys = ids.map((id) => IMAGE_PREFIX + id)

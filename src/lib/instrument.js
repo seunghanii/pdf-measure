@@ -325,6 +325,7 @@ export function instRows(measurements) {
       done: instDone(i),
       docs: memoLinks(m).map((l) => (l.photo ? { photo: 1, name: l.name, page: 1, role: l.role ?? '' } : { id: l.id, name: l.name, page: l.page ?? 1, role: l.role ?? '' })),
       hidden: m.hidden ? 1 : 0,
+      ...(m.sync ? { sync: m.sync } : {}), // 같은 카드 묶음 (lib/cardSync.js)
     })
     // 이슈 체크가 켜진 카드만: 열린 이슈 글 (홈 'Issue' 칸)
     const iss = issueSummary(i)

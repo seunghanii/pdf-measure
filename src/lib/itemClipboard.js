@@ -183,6 +183,7 @@ export async function pasteItems(c, { docId, store, spot, numPages, counters, ca
     m.page = pos.multi ? Math.min(m.page, numPages) : pos.page
     m.points = (m.points ?? []).map((p) => ({ ...p, x: p.x + pos.dx, y: p.y + pos.dy }))
     delete m.hidden
+    delete m.sync // 복사본은 따로 (같은 카드 맞추기는 '카드 가져오기'로)
     if (m.cat) m = withCategory(m, resolveCat(m.cat))
     return m
   })

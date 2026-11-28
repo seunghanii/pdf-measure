@@ -38,6 +38,7 @@ import { MAX_UPLOAD_BYTES } from '../lib/cloudStore'
 import { buildPdf, popPageEdit, setPageEditCarry, takePageEditCarry, invertOrder, loadPageNavOpen, pageEditUndo, rememberPageEdit, remapIndex, remapState, rotatedSizes, savePageNavOpen, undoState } from '../lib/pageEdit'
 import { isPageSyncPending, pageSyncFailed, subscribePageSync } from '../lib/pageSync'
 import { readTagInBox } from '../lib/tagRead'
+import { SYNC_DELAY, applyFields, applyGroup, fetchSource, fieldsJson, groupMates, isSynced, lastJson, markSent, pushGroup, registerDoc, rememberMember, syncFields, unlinkPatch } from '../lib/cardSync'
 import { makeThumb } from '../lib/thumbs'
 
 // 메모장은 마크다운 읽는 도구까지 필요할 때만 불러옴
@@ -1162,6 +1163,84 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
     if (fix) setMeasurements((prev) => prev.map((m) => (fix.has(m.id) ? { ...m, ...linksPatch(fix.get(m.id)) } : m)))
   }, [doc.id, measurements, otherDocs])
 
+  // ---------- 같은 Equipment 카드 맞추기 (카드 가져오기, lib/cardSync.js) ----------
+  // 이 창의 다른 탭이 이 도면 카드를 바로 고칠 수 있게 등록
+  useEffect(
+    () =>
+      registerDoc(doc.id, {
+        items: () => measurementsRef.current,
+        apply: (group, fields, exceptId) => {
+          const json = JSON.stringify(fields)
+          const cur = measurementsRef.current
+          if (applyGroup(cur, group, fields, json, exceptId) === cur) return false
+          setMeasurements((prev) => applyGroup(prev, group, fields, json, exceptId))
+          return true
+        },
+        set: (id, patch) => setMeasurements((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m))),
+      }),
+    [doc.id],
+  )
+  // 묶음 카드를 고치면 잠시 뒤 다른 카드들에 보냄. 처음 불러온 것·받은 것·새로 생긴 것(되살리기 등)은 보내지 않음
+  const syncSeen = useRef(null)
+  const syncDirty = useRef(new Set())
+  const syncTimer = useRef(0)
+  const otherDocsRef = useRef(otherDocs)
+  otherDocsRef.current = otherDocs
+  useEffect(() => {
+    const first = !syncSeen.current
+    const seen = syncSeen.current ?? new Map()
+    for (const m of measurements) {
+      if (!isSynced(m)) continue
+      const j = fieldsJson(m)
+      const before = seen.get(m.id)
+      seen.set(m.id, j)
+      if (first || before === undefined || before === j || lastJson(m.sync) === j) continue
+      syncDirty.current.add(m.id)
+    }
+    syncSeen.current = seen
+    if (!syncDirty.current.size) return
+    clearTimeout(syncTimer.current)
+    syncTimer.current = setTimeout(async () => {
+      const ids = [...syncDirty.current]
+      syncDirty.current.clear()
+      const done = new Set()
+      for (const id of ids) {
+        const m = measurementsRef.current.find((x) => x.id === id)
+        if (!isSynced(m) || done.has(m.sync)) continue
+        done.add(m.sync)
+        const fields = syncFields(m)
+        if (lastJson(m.sync) === JSON.stringify(fields)) continue
+        const mates = groupMates(m.sync, { docId: doc.id, docName: fileName, items: measurementsRef.current, rows: otherDocsRef.current })
+        await pushGroup(store, m.sync, fields, { docId: doc.id, id }, mates).catch((e) => console.warn('카드 맞추기 실패', e))
+      }
+    }, SYNC_DELAY)
+  }, [measurements, doc.id, fileName, store])
+  useEffect(() => () => clearTimeout(syncTimer.current), [])
+
+  // 같은 묶음의 다른 카드들 (카드에 보여 줌)
+  const syncMatesOf = useCallback(
+    (m) => (isSynced(m) ? groupMates(m.sync, { docId: doc.id, docName: fileName, items: measurements, rows: otherDocs }).filter((x) => !(x.here && x.id === m.id)) : []),
+    [doc.id, fileName, measurements, otherDocs],
+  )
+  // 카드 가져오기: 고른 카드(src: { docId, id }) 내용으로 이 카드를 바꾸고 묶음에 넣음
+  const importCard = useCallback(
+    async (targetId, src) => {
+      const got = await fetchSource(store, src)
+      if (!got) throw new Error('그 카드를 찾지 못했어요. 지워졌거나 옮겨졌을 수 있어요.')
+      rememberMember(got.group, doc.id)
+      markSent(got.group, JSON.stringify(got.fields))
+      commit((prev) => prev.map((m) => (m.id === targetId ? { ...applyFields(m, got.fields), sync: got.group } : m)))
+      // 원래 카드 도면의 요약이 새로 써졌으니 다시 받아 '같은 카드' 목록에 보이게
+      store
+        .listRecent()
+        .then((rows) => setOtherDocs(withoutTrashed(rows)))
+        .catch(() => {})
+      return got
+    },
+    [commit, doc.id, store],
+  )
+  const unlinkCard = useCallback((id) => commit((prev) => prev.map((m) => (m.id === id ? { ...m, ...unlinkPatch() } : m))), [commit])
+
   // 눈 아이콘: 화면에서 숨기기/보이기 (값은 그대로 남음)
   // 숨긴 항목은 선택에서도 빠짐 (보이지 않는 것이 함께 지워지거나 옮겨지지 않도록)
   const toggleHidden = (id) => {
@@ -1615,6 +1694,12 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
                 onAddKind={onAddKind}
                 tagReading={tagReading.has(m.id)}
                 onReadTag={(force) => readTag(m.id, force)}
+                syncMates={syncMatesOf(m)}
+                onImportCard={(src) => importCard(m.id, src)}
+                onUnlinkCard={() => unlinkCard(m.id)}
+                otherDocs={otherDocs}
+                allItems={measurements}
+                docName={fileName}
               />
             </Suspense>
           ))}
@@ -1643,6 +1728,12 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
                 onAddKind={onAddKind}
                 tagReading={tagReading.has(memoItem.id)}
                 onReadTag={(force) => readTag(memoItem.id, force)}
+                syncMates={syncMatesOf(memoItem)}
+                onImportCard={(src) => importCard(memoItem.id, src)}
+                onUnlinkCard={() => unlinkCard(memoItem.id)}
+                otherDocs={otherDocs}
+                allItems={measurements}
+                docName={fileName}
               />
             </Suspense>
           )}
