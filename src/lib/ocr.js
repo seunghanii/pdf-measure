@@ -154,8 +154,8 @@ function wordsOf(data, { scale, W, H, left, top, w, h }) {
           if (cx < minX || cy < minY || cx >= maxX || cy >= maxY) continue
           words.push({
             s: text,
-            x: (ox + x0) / scale,
-            y: (oy + y0) / scale,
+            x: (left + x0) / scale,
+            y: (top + y0) / scale,
             w: (x1 - x0) / scale,
             h: (y1 - y0) / scale,
             conf: word.confidence,

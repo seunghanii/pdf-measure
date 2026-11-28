@@ -4,6 +4,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { loadPdf } from './pdf'
 import { buildIndex, isValidIndex } from './textIndex'
+import { fixOcrTags } from './ocrTags'
 
 const scopeOf = (store) => (store.kind === 'cloud' ? `cloud:${store.user.id}` : 'local')
 const keyOf = (store, id) => `${scopeOf(store)}|${id}`
@@ -38,9 +39,11 @@ export function onIndexed(fn) {
 export async function getIndex(store, id) {
   const key = keyOf(store, id)
   if (cache.has(key)) return cache.get(key)
-  const index = await store.getTextIndex(id)
-  if (isValidIndex(index)) cache.set(key, index)
-  return isValidIndex(index) ? index : null
+  const stored = await store.getTextIndex(id)
+  if (!isValidIndex(stored)) return null
+  const index = fixOcrTags(stored) // 예전에 만든 색인도 OCR 태그 헷갈림을 고쳐서 씀
+  cache.set(key, index)
+  return index
 }
 
 // 저장소에 있는 모든 색인 (홈 검색). 받은 것은 기억해 두고, 다음에는 아직 없는 것만 받음
@@ -51,7 +54,7 @@ export async function listIndexes(store) {
   const list = await store.listTextIndexes(new Set(known.keys()))
   const out = new Map()
   for (const { id, index } of list) {
-    const ix = index === undefined ? known.get(id) : index // undefined: 이미 받아 둔 것
+    const ix = index === undefined ? known.get(id) : isValidIndex(index) ? fixOcrTags(index) : index // undefined: 이미 받아 둔 것
     if (!isValidIndex(ix)) continue
     cache.set(keyOf(store, id), ix)
     out.set(id, ix)
@@ -127,7 +130,7 @@ async function pump() {
       own = pdfDoc = await loadPdf(await blob.arrayBuffer())
     }
     let last = 0
-    const index = await buildIndex(pdfDoc, {
+    const built = await buildIndex(pdfDoc, {
       onProgress: (p) => {
         running.progress = p
         const now = Date.now()
@@ -137,6 +140,7 @@ async function pump() {
         }
       },
     })
+    const index = fixOcrTags(built)
     if (me.stale) return // 그사이 개정판으로 바뀜 (새 판 색인이 대기열에 있음)
     await job.store.saveTextIndex(job.id, index)
     cache.set(job.key, index)
