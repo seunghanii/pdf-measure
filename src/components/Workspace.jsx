@@ -110,6 +110,8 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   }))
   const [croppingId, setCroppingId] = useState(null) // 자르는 중인 사진
   const [memoOpen, setMemoOpen] = useState(null) // 열린 메모장 { id, others: 같은 자리에 겹친 메모 id 들 }
+  // 띄워 둔 카드들 [{ id, x, y }] (뒤쪽이 앞에 보임). 이 탭이 열린 동안만
+  const [floats, setFloats] = useState([])
   const [linkPicking, setLinkPicking] = useState(null) // 도면 연결 고르는 중인 메모 { id, fresh: 방금 그린 범위, index: 바꿀 연결 (없으면 추가) }
   const memoDock = useMemoDock()
   const [instPanel, setInstPanel] = useState(null) // 계기 목록 창: 'list' | 'find' (태그 찾기)
@@ -634,6 +636,33 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   }, [memoOpen?.id])
 
   const memoItem = memoOpen && measurements.find((m) => m.id === memoOpen.id && m.type === 'memo' && !m.hidden)
+  // 이미 띄워 둔 카드를 다시 열면 새로 열지 않고 그 카드를 맨 앞으로
+  useEffect(() => {
+    const id = memoOpen?.id
+    if (!id || !floats.some((f) => f.id === id)) return
+    setFloats((fs) => [...fs.filter((f) => f.id !== id), fs.find((f) => f.id === id)])
+    setMemoOpen(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memoOpen?.id])
+  const floatItems = floats
+    .map((f) => ({ f, m: measurements.find((m) => m.id === f.id && m.type === 'memo' && !m.hidden) }))
+    .filter((x) => x.m)
+  // 지금 카드를 띄워 두기: 그 자리 왼쪽에 놓고(자리가 없으면 왼쪽 위부터 겹쳐 쌓음) 기본 자리는 비움
+  const pinMemo = (id, rect, parentRect) => {
+    setFloats((fs) => {
+      if (fs.some((f) => f.id === id)) return fs
+      const w = rect?.width ?? 400
+      const n = fs.length
+      let x = rect && parentRect ? rect.left - parentRect.left - w - 12 - n * 24 : -1
+      let y = rect && parentRect ? rect.top - parentRect.top + n * 24 : 56
+      if (x < 12) {
+        x = 12 + (n % 8) * 28
+        y = 56 + (n % 8) * 28
+      }
+      return [...fs, { id, x, y }]
+    })
+    setMemoOpen(null)
+  }
   const linkItem = linkPicking && measurements.find((m) => m.id === linkPicking.id)
 
   // ---------- 박스 고르기 (도면 연결이 다른 박스를 가리키게) ----------
@@ -1561,11 +1590,40 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
               />
             </Suspense>
           )}
-          {memoItem && (
+          {floatItems.map(({ f, m }) => (
+            <Suspense key={`float-${m.id}`} fallback={null}>
+              <MemoPanel
+                memo={m}
+                others={[]}
+                float={f}
+                onMove={(pos) => setFloats((fs) => fs.map((x) => (x.id === m.id ? { ...x, ...pos } : x)))}
+                onFront={() => setFloats((fs) => (fs[fs.length - 1]?.id === m.id ? fs : [...fs.filter((x) => x.id !== m.id), f]))}
+                onChange={(patch) => editMemo(m.id, patch)}
+                onClose={() => setFloats((fs) => fs.filter((x) => x.id !== m.id))}
+                onDelete={() => {
+                  setFloats((fs) => fs.filter((x) => x.id !== m.id))
+                  deleteItems([m.id])
+                }}
+                onOpenLink={onOpenLink}
+                backlinks={backlinks.get(m.id)}
+                onPickLink={(index) => setLinkPicking({ id: m.id, index })}
+                store={store}
+                library={library}
+                docId={doc.id}
+                onNotice={setNotice}
+                kinds={instKinds}
+                onAddKind={onAddKind}
+                tagReading={tagReading.has(m.id)}
+                onReadTag={(force) => readTag(m.id, force)}
+              />
+            </Suspense>
+          ))}
+          {memoItem && !floats.some((f) => f.id === memoItem.id) && (
             <Suspense fallback={null}>
               <MemoPanel
                 key={memoItem.id}
                 memo={memoItem}
+                onPin={(rect, parentRect) => pinMemo(memoItem.id, rect, parentRect)}
                 others={memoOpen.others.map((id) => measurements.find((m) => m.id === id)).filter((m) => m && !m.hidden)}
                 onSwitch={(id) => setMemoOpen((cur) => ({ ...cur, id }))}
                 onChange={(patch) => editMemo(memoItem.id, patch)}
