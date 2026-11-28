@@ -14,6 +14,15 @@ export const listKey = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9가
 
 const str = (v, n) => String(v ?? '').trim().slice(0, n)
 
+// Description 글 다듬기: 탭·줄바꿈·여러 칸 띄어쓰기를 한 칸으로, 괄호 안쪽 공백 빼기 ("( SPARE)" → "(SPARE)")
+export const cleanDesc = (v) =>
+  String(v ?? '')
+    .replace(/[\t\r\n\u00a0]+/g, ' ')
+    .replace(/ {2,}/g, ' ')
+    .replace(/\( /g, '(')
+    .replace(/ \)/g, ')')
+    .trim()
+
 // 한 칸에 적힌 Tag. No 를 실제 태그들로 (KKS 형식 00AAA00AA000)
 // - 숫자로 시작하는 태그는 띄어쓰기·줄바꿈을 모두 뺌 ("00PGB 18CT001" → "00PGB18CT001")
 // - 계통 번호를 / 로 묶은 것: "02LAC11/12/13CP501" → 02LAC11CP501, 02LAC12CP501, 02LAC13CP501
@@ -34,7 +43,7 @@ export function normalizeInstList(l) {
   if (!l || !Array.isArray(l.rows)) return EMPTY_INST_LIST
   const rows = []
   for (const r of l.rows.slice(0, MAX_ROWS)) {
-    const desc = str(r?.desc, 300)
+    const desc = cleanDesc(r?.desc).slice(0, 300)
     const type = str(r?.type, 20).toUpperCase()
     for (const tag of splitTag(str(r?.tag, 80))) if (listKey(tag)) rows.push({ tag, desc, type })
   }
