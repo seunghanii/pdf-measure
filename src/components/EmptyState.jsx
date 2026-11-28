@@ -46,7 +46,8 @@ export default function EmptyState({
   const list = recent ?? []
   const openFolder = library.folders.find((f) => f.id === openFolderId) ?? null
   const hasRecent = list.length > 0 || fetching || library.folders.length > 0
-  const openRow = (doc, row) => onOpenActivity(doc, { a: 'edit', id: row.id, p: row.page, r: row.rect })
+  // card: true 면 그 자리로 가면서 Equipment 카드도 엶
+  const openRow = (doc, row, card = false) => onOpenActivity(doc, { a: 'edit', id: row.id, p: row.page, r: row.rect, open: card })
 
   const dropZone = (big) => (
     <div
