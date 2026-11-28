@@ -43,7 +43,9 @@ function loadBottomH() {
 // 메모장. 도면 오른쪽 위(또는 아래에 길게, memoDock 설정)에 떠 있고, 글을 바로 쓰고 사진을 글 사이에 넣습니다.
 // others: 같은 자리에 겹친 메모들 (누르면 그 메모로 바뀜)
 // backlinks: 다른 박스가 이 메모로 연결해 둔 것들 (양방향 연결, lib/backlinks.js)
-export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, onDelete, onOpenLink, onPickLink, store, library, docId, onNotice, kinds, onAddKind, backlinks, tagReading, onReadTag }) {
+// 띄워 두기: onPin 이 있으면 머리줄에 '띄워 두기' 단추 (이 카드를 도면 위에 남겨 두고 다른 카드를 또 열 수 있음).
+// float {x, y} 가 있으면 띄워 둔 카드: 그 자리(부모 기준 px)에 떠 있고 머리줄을 끌어 옮김(onMove), 누르면 맨 앞으로(onFront)
+export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, onDelete, onOpenLink, onPickLink, store, library, docId, onNotice, kinds, onAddKind, backlinks, tagReading, onReadTag, onPin, float, onMove, onFront }) {
   // 예전(사진을 아래 칸에 모아 둔) 메모는 처음 열 때 사진을 글 끝으로 옮김
   const [migrated] = useState(() => migrateMemo(memo))
   const [initialText] = useState(() => migrated?.text ?? memo.text ?? '')
@@ -55,7 +57,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
   const [size, setSize] = useState(loadSize) // { w, h } px, 없으면 기본 크기
   const [bottomH, setBottomH] = useState(loadBottomH) // 아래 자리 높이 px, 없으면 기본
   const dock = useMemoDock() // 'right' | 'bottom' (모든 메모 공통)
-  const bottom = dock === 'bottom'
+  const bottom = dock === 'bottom' && !float
   const panelRef = useRef(null)
   const editorRef = useRef(null)
   const editorApi = useRef(null)
@@ -167,7 +169,9 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
     const r = el.getBoundingClientRect()
     const pr = parent.getBoundingClientRect()
     const start = { x: e.clientX, y: e.clientY, w: r.width, h: r.height }
-    const maxW = pr.width - 24
+    // 띄워 둔 카드는 왼쪽 위가 기준이라 왼쪽 변을 끌면 자리도 같이 옮김 (오른쪽 변은 그대로)
+    const right = float ? float.x + r.width : 0
+    const maxW = float ? right - 4 : pr.width - 24
     const maxH = pr.bottom - r.top - 12
     let next = { w: r.width, h: r.height }
     const move = (ev) => {
@@ -176,12 +180,14 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
         h: dir.includes('s') ? Math.min(maxH, Math.max(MIN_H, start.h + (ev.clientY - start.y))) : start.h,
       }
       setSize(next)
+      if (float && dir.includes('w')) onMove?.({ x: right - next.w, y: float.y })
     }
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
       document.body.style.cursor = ''
+      if (float) return // 띄워 둔 카드 크기는 그 카드만 (기본 메모장 크기는 그대로)
       try {
         localStorage.setItem(SIZE_KEY, JSON.stringify({ w: Math.round(next.w), h: Math.round(next.h) }))
       } catch {
@@ -227,6 +233,33 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
     window.addEventListener('pointercancel', up)
   }
 
+  // 띄워 둔 카드: 머리줄 빈 곳을 끌어 옮기기 (이름 칸·단추는 제외, 도면 밖으로 나가지 않게)
+  const startDrag = (e) => {
+    if (!float || e.button > 0 || e.target.closest('input, button, textarea, select')) return
+    const el = panelRef.current
+    const parent = el?.parentElement
+    if (!el || !parent) return
+    e.preventDefault()
+    const pr = parent.getBoundingClientRect()
+    const r = el.getBoundingClientRect()
+    const start = { x: e.clientX, y: e.clientY, fx: float.x, fy: float.y }
+    const move = (ev) => {
+      const x = Math.max(4, Math.min(pr.width - r.width - 4, start.fx + ev.clientX - start.x))
+      const y = Math.max(4, Math.min(pr.height - 48, start.fy + ev.clientY - start.y))
+      onMove?.({ x, y })
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      document.body.style.cursor = ''
+    }
+    document.body.style.cursor = 'grabbing'
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+
   const color = memo.color ?? '#f59e0b'
   // 계기 카드로 만들기 / 계기 정보 빼기 (빼도 글·사진·연결은 그대로)
   // 뺄 때 태그·종류·상태는 instKept 에 넣어 두고, 다시 계기 카드로 만들면 되살림.
@@ -251,12 +284,23 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
   return (
     <div
       ref={panelRef}
-      style={bottom ? { height: bottomH ?? undefined } : size ? { width: size.w, height: size.h } : undefined}
+      style={
+        float
+          ? { left: float.x, top: float.y, width: size?.w, height: size?.h, maxHeight: `calc(100% - ${float.y + 12}px)` }
+          : bottom
+            ? { height: bottomH ?? undefined }
+            : size
+              ? { width: size.w, height: size.h }
+              : undefined
+      }
       className={`absolute z-20 flex min-w-0 flex-col overflow-hidden rounded-xl border border-ink-200 bg-surface shadow-2xl ${
-        bottom
-          ? `right-3 bottom-3 left-3 max-h-[calc(100%-1.5rem)] ${bottomH ? '' : 'h-[38%] min-h-[200px]'}`
-          : `top-14 right-3 max-h-[calc(100%-4.25rem)] max-w-[calc(100%-1.5rem)] ${size ? '' : 'w-[400px]'}`
+        float
+          ? `max-w-[calc(100%-1.5rem)] ${size ? '' : 'w-[400px]'}`
+          : bottom
+            ? `right-3 bottom-3 left-3 max-h-[calc(100%-1.5rem)] ${bottomH ? '' : 'h-[38%] min-h-[200px]'}`
+            : `top-14 right-3 max-h-[calc(100%-4.25rem)] max-w-[calc(100%-1.5rem)] ${size ? '' : 'w-[400px]'}`
       }`}
+      onPointerDownCapture={float ? onFront : undefined}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation()
@@ -279,7 +323,19 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
       }}
     >
       {/* 머리: 이름, 닫기 */}
-      <div className="flex items-center gap-2 border-b border-ink-100 px-3 py-2" style={{ borderTop: `3px solid ${color}` }}>
+      <div
+        className={`flex items-center gap-2 border-b border-ink-100 px-3 py-2 ${float ? 'cursor-grab touch-none' : ''}`}
+        style={{ borderTop: `3px solid ${color}` }}
+        onPointerDown={float ? startDrag : undefined}
+        title={float ? '머리줄을 끌어 옮기기' : undefined}
+      >
+        {float && (
+          <span className="-ml-1 flex h-7 w-5 shrink-0 cursor-grab items-center justify-center text-ink-400 pointer-coarse:w-7" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+              <circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" />
+            </svg>
+          </span>
+        )}
         <input
           value={memo.name}
           onChange={(e) => onChange({ name: e.target.value })}
@@ -297,6 +353,22 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
           </svg>
           {memo.inst ? '' : 'Equipment'}
         </button>
+        {onPin && (
+          <button
+            onClick={() => {
+              flush()
+              onPin(panelRef.current?.getBoundingClientRect(), panelRef.current?.parentElement?.getBoundingClientRect())
+            }}
+            className="rounded p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+            title="띄워 두기: 이 카드를 도면 위에 남겨 두고 다른 카드를 또 열어요 (여러 개 가능)"
+            aria-label="띄워 두기"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 4h6l-1 5 3 3H7l3-3-1-5zM12 12v8" />
+            </svg>
+          </button>
+        )}
+        {!float && (
         <button
           onClick={() => setMemoDock(bottom ? 'right' : 'bottom')}
           className="rounded p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
@@ -317,6 +389,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
             </svg>
           )}
         </button>
+        )}
         <button onClick={onClose} className="rounded p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700" title="닫기 (Esc)">
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M6 6l12 12M18 6L6 18" />
