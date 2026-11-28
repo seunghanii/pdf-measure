@@ -331,6 +331,8 @@ export const localStore = {
   touchFile,
   getFile,
   saveState,
+  // 저장된 도면 상태 (홈에서 여러 도면의 Equipment 상태를 한 번에 바꿀 때)
+  getState: (id) => run('docs', 'readonly', (docs) => req2promise(docs.get(id))).then((d) => d && { state: d.state ?? null, updatedAt: null }),
   listRecent: () => listRecent(),
   removeFile,
   renameFile,

@@ -337,23 +337,42 @@ export function instRows(measurements) {
 const collator = new Intl.Collator('ko', { numeric: true, sensitivity: 'base' })
 export const compareTags = (a, b) => collator.compare(a.tag || '￿', b.tag || '￿') || a.page - b.page
 
-// CSV '완료 작업' 칸: Hook-up 2026.11.01; Cable Pulling
-const doneText = (r) => {
-  const done = r.done ?? instDone(r)
-  return STEP_IDS.filter((id) => id in done).map((id) => `${statusOf(id).label}${done[id] ? ` ${fmtDay(done[id])}` : ''}`).join('; ')
+// 색을 흰색 쪽으로 옅게 (엑셀 칸 바탕)
+export function tint(hex, k = 0.82) {
+  const n = parseInt(String(hex).replace('#', ''), 16)
+  const mix = (c) => Math.round(c + (255 - c) * k)
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(mix)
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`
 }
 
-// CSV 한 칸
-const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-
-export function downloadInstCsv(rows, fileBase) {
-  const head = ['Tag. No', 'Description', 'Type', '상태', '완료 작업', '도면', '쪽', '관련 문서']
-  const lines = [head, ...rows.map((r) => [r.tag, r.desc ?? '', r.kind, statusOf(r.status).label, doneText(r), r.docName, r.page, r.docs.map((d) => `${d.role ? `${d.role}: ` : ''}${d.name}${d.photo ? ' (사진)' : d.page > 1 ? ` (${d.page}쪽)` : ''}`).join('; ')])]
-  const csv = lines.map((l) => l.map(cell).join(',')).join('\r\n')
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }) // 엑셀에서 한글이 깨지지 않게 BOM
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = `${fileBase || 'Equipment'}_Equipment_List.csv`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+// 엑셀 내보내기: 지금 거른 줄 그대로. 작업 칸마다 완료 날짜(날짜 없이 고른 것은 ✓)
+// filters: [['상태', 'Loop Check'], ...] 두 번째 시트 '조건'에 적음
+export async function downloadInstXlsx(rows, fileBase, filters = []) {
+  const { downloadXlsx, today } = await import('./xlsxWrite')
+  const steps = INST_STATUSES.filter((s) => s.id !== DEFAULT_STATUS)
+  const head = ['Tag. No', 'Description', 'Type', '상태', ...steps.map((s) => s.label), 'Issue', '도면', '쪽', '관련 문서']
+  const body = rows.map((r) => {
+    const done = r.done ?? instDone(r)
+    const st = statusOf(r.status)
+    return [
+      r.tag,
+      r.desc ?? '',
+      r.kind ?? '',
+      { v: st.label, fill: tint(st.color) },
+      ...steps.map((s) => (s.id in done ? (done[s.id] ? { date: done[s.id] } : '✓') : '')),
+      r.issue ? (r.iss ?? []).map((x) => x.t).filter(Boolean).join('; ') || 'Issue' : '',
+      r.docName ?? '',
+      r.page ?? 1,
+      (r.docs ?? []).map((d) => `${d.role ? `${d.role}: ` : ''}${d.name}${d.photo ? ' (사진)' : d.page > 1 ? ` (${d.page}쪽)` : ''}`).join('; '),
+    ]
+  })
+  const info = [['내보낸 날', today()], ['줄 수', rows.length], ...filters.filter(([, v]) => v)]
+  downloadXlsx(
+    [
+      { name: 'Equipment', head, rows: body, widths: [20, 36, 8, 15, 12, 13, 12, 12, 30, 30, 6, 40] },
+      { name: '조건', head: ['항목', '값'], rows: info, widths: [14, 40] },
+    ],
+    `${fileBase || 'Equipment'}_Equipment_List_${today()}.xlsx`,
+  )
 }
+

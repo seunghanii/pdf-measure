@@ -937,6 +937,7 @@ function Session({ store, user, onLogout, onChangePassword }) {
           onView={showHome}
           equipFilter={equipFilter}
           onSearch={() => setSearchOpen(true)}
+          onRefresh={refreshRecent}
         />
       )}
 

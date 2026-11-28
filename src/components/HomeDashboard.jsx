@@ -192,6 +192,9 @@ function EquipProgress({ list, onShowEquip }) {
                 </li>
               )}
             </ul>
+            <button onClick={() => onShowEquip('progress')} className="mt-3 w-full rounded-lg px-2 py-1.5 text-left text-sm font-medium text-brand-600 transition-colors hover:bg-brand-50">
+              시스템·도면별 진척 보기 →
+            </button>
           </>
         )}
       </div>

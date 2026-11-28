@@ -39,6 +39,7 @@ export default function EmptyState({
   onView,
   equipFilter, // Equipment 화면을 열 때 거를 상태 ('issue' 포함)
   onSearch, // 찾기 창 열기
+  onRefresh, // 도면 목록 다시 받기 (Equipment 상태를 한 번에 바꾼 뒤)
 }) {
   const inputRef = useRef(null)
   const [folderDialog, setFolderDialog] = useState(null) // {} = 새 폴더, 폴더 객체 = 고치기
@@ -139,7 +140,7 @@ export default function EmptyState({
 
       {view === 'equip' && (
         <Suspense fallback={<p className="py-12 text-center text-sm text-ink-400">Equipment 표 준비 중…</p>}>
-          <HomeEquipment key={equipFilter ?? ''} list={list} library={library} store={store} initialFilter={equipFilter} onOpenRow={openRow} />
+          <HomeEquipment key={equipFilter ?? ''} list={list} library={library} store={store} initialFilter={equipFilter} onOpenRow={openRow} openIds={openIds} onRefresh={onRefresh} />
         </Suspense>
       )}
 
