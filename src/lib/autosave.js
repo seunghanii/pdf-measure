@@ -37,7 +37,7 @@ const shape = (s) => ({
 export function useAutosave({ store, docId, measurements, categories, calibration, unit, markupStyle, counters, pageNum, trash, revs, controlRef, saved, stamp, size, active, onRemote, onReload }) {
   const cloud = store.kind === 'cloud'
   const [syncStatus, setSyncStatus] = useState('saved')
-  const queue = useRef({ busy: false, next: null })
+  const queue = useRef({ busy: false, next: null, json: null })
   // 마지막으로 보낸 내용 (바뀐 게 없으면 다시 보내지 않음. 메모를 열고 닫기만 해도 항목이 새로 만들어지는 경우 등)
   const lastSent = useRef(null)
   const stopped = useRef(false)
@@ -106,12 +106,15 @@ export function useAutosave({ store, docId, measurements, categories, calibratio
       lastSent.current = json
       const q = queue.current
       q.next = state
+      q.json = json // 서버 저장이 같은 글 변환을 다시 하지 않게 넘김
       if (q.busy) return
       q.busy = true
       ;(async () => {
         while (q.next) {
           let st = q.next
+          let stJson = q.json // st 를 그대로 글로 바꾼 것 (합쳐서 st 가 바뀌면 null)
           q.next = null
+          q.json = null
           setSyncStatus('saving')
           try {
             await waitPageSync()
@@ -119,7 +122,7 @@ export function useAutosave({ store, docId, measurements, categories, calibratio
             q.saving = true
             for (let attempt = 0; ; attempt++) {
               try {
-                const at = await store.saveState(docId, st, cloud && stampRef.current !== undefined ? { expect: stampRef.current } : undefined)
+                const at = await store.saveState(docId, st, { ...(cloud && stampRef.current !== undefined ? { expect: stampRef.current } : {}), json: stJson })
                 if (cloud && at) stampRef.current = at
                 baseRef.current = st
                 break
@@ -135,9 +138,13 @@ export function useAutosave({ store, docId, measurements, categories, calibratio
                 baseRef.current = got.merged // 서버 것과 합친 상태가 새 기준 (저장되면 그대로)
                 const from = st
                 st = got.merged
+                stJson = null
                 lastSent.current = JSON.stringify(shape(st))
                 // 밀려 있던 다음 저장도 합친 상태 위로
-                if (q.next) q.next = { ...mergeState(from, q.next, st), pageNum: q.next.pageNum }
+                if (q.next) {
+                  q.next = { ...mergeState(from, q.next, st), pageNum: q.next.pageNum }
+                  q.json = null
+                }
                 applyRemote(from, st)
               }
             }

@@ -1,7 +1,7 @@
 import { withoutTrashed } from '../lib/trash'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { INST_STATUSES, compareTags, doneDates, fmtDay, instDone, downloadInstXlsx, findTags, guessKind, instRows, kindDesc, statusOf, tagKey } from '../lib/instrument'
-import { textHas } from '../lib/textIndex'
+import { keyMatcher, searchKey, textHas } from '../lib/textIndex'
 import { useIndexerStatus } from '../lib/indexer'
 
 // 계기 목록 창 (도면 왼쪽에 떠 있음, 열어 둔 채로 도면을 볼 수 있게. 좁은 화면은 화면 가득)
@@ -117,13 +117,10 @@ function KindSelect({ value, kinds, onChange, onAddKind }) {
     )
   }
   return (
-    <select
+    <ClickSelect
       value={value || ''}
-      onChange={(e) => {
-        const v = e.target.value
-        if (v === NEW_KIND) setAdding(true)
-        else onChange(v)
-      }}
+      label={value || '— 고르기'}
+      onChange={(v) => (v === NEW_KIND ? setAdding(true) : onChange(v))}
       className={`max-w-full rounded py-0.5 pr-6 pl-1.5 text-xs font-semibold ${value ? 'bg-transparent text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50' : 'bg-warn-50 text-warn-700 ring-1 ring-warn-200'}`}
       aria-label="Type 바꾸기"
       title="Type 고르기"
@@ -139,9 +136,80 @@ function KindSelect({ value, kinds, onChange, onAddKind }) {
       <option value={NEW_KIND} className="bg-surface text-brand-700">
         + 직접 입력…
       </option>
+    </ClickSelect>
+  )
+}
+
+// 줄 상태 고르기 (상태 색 바탕)
+function StatusSelect({ value, onChange }) {
+  const st = statusOf(value)
+  return (
+    <ClickSelect
+      value={value}
+      label={st.label}
+      onChange={onChange}
+      className="rounded border-0 py-0.5 pr-6 pl-1.5 text-xs font-semibold text-white"
+      style={{ background: st.color }}
+      aria-label="상태 바꾸기"
+    >
+      {INST_STATUSES.map((s) => (
+        <option key={s.id} value={s.id} className="bg-surface text-ink-800">
+          {s.label}
+        </option>
+      ))}
+    </ClickSelect>
+  )
+}
+
+// 평소에는 드롭다운처럼 보이는 단추만 그리고, 누를 때만 진짜 <select> 를 만들어 바로 펼침.
+// 줄마다 <select> 를 두면 줄이 수백 개일 때 목록을 열고 거를 때 느려서 (574줄: 0.64초 → 0.1초, CPU 4배 느리게)
+function ClickSelect({ value, label, onChange, className, style, children, ...rest }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!open || !el) return
+    el.focus()
+    try {
+      el.showPicker?.() // 크롬·엣지·사파리: 바로 펼침 (안 되면 한 번 더 누르면 펼쳐짐)
+    } catch {
+      /* 펼치기를 막는 브라우저는 포커스만 */
+    }
+  }, [open])
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className={`relative text-left ${className}`} style={style} {...rest}>
+        {label}
+        <svg viewBox="0 0 12 12" className="pointer-events-none absolute top-1/2 right-1.5 h-2.5 w-2.5 -translate-y-1/2 opacity-70" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <path d="M3 4.5l3 3 3-3" />
+        </svg>
+      </button>
+    )
+  return (
+    <select
+      ref={ref}
+      value={value}
+      onChange={(e) => {
+        setOpen(false)
+        onChange(e.target.value)
+      }}
+      onBlur={() => setOpen(false)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          setOpen(false)
+        }
+      }}
+      className={className}
+      style={style}
+      {...rest}
+    >
+      {children}
     </select>
   )
 }
+
+const PAGE = 200 // 한 번에 그리는 줄 수
 
 // ---------- 계기 목록 ----------
 function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, onSetStatus, onSetKind, onAddKind, kinds = [], onFind }) {
@@ -174,12 +242,17 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
 
   const here = useMemo(() => instRows(measurements).map((r) => ({ ...r, docId, docName })), [measurements, docId, docName])
   const all = useMemo(() => (scope === 'all' ? [...here, ...(others ?? [])] : here).sort(compareTags), [scope, here, others])
+  // 찾기용 글은 줄마다 한 번만 다듬어 둠 (글자 칠 때마다 다시 하지 않게)
+  const keys = useMemo(() => {
+    const m = new Map()
+    for (const r of all) m.set(r, searchKey([r.tag, r.desc, r.kind, kindDesc(r.tag), r.docName, ...r.docs.map((d) => `${d.role} ${d.name}`)].join(' ')))
+    return m
+  }, [all])
 
   const matched = useMemo(() => {
-    const q = query.trim()
-    if (!q) return all
-    return all.filter((r) => textHas([r.tag, r.desc, r.kind, kindDesc(r.tag), r.docName, ...r.docs.map((d) => `${d.role} ${d.name}`)].join(' '), q))
-  }, [all, query])
+    const hit = keyMatcher(query)
+    return hit ? all.filter((r) => hit(keys.get(r))) : all
+  }, [all, keys, query])
   const counts = useMemo(() => {
     const c = new Map()
     for (const r of matched) c.set(r.status, (c.get(r.status) ?? 0) + 1)
@@ -197,6 +270,10 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
     (r) => (!status || r.status === status) && (!issueOnly || r.issue) && (!noType || !r.kind || noTypeIds?.has(`${r.docId}-${r.id}`)),
   )
   const done = counts.get('checked') ?? 0
+  // 줄이 많으면 PAGE 줄씩 그림 (거르기를 바꾸면 처음부터)
+  const sig = [scope, query, status, issueOnly, noType].join('|')
+  const [page, setPage] = useState({ sig, n: PAGE })
+  const shown = page.sig === sig ? page.n : PAGE
 
   // 같은 태그가 여러 번 (도면을 옮겨 그렸거나 잘못 적은 것) → 표시
   const dup = useMemo(() => {
@@ -317,7 +394,7 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
+              {rows.slice(0, shown).map((r) => {
                 const here = r.docId === docId
                 const go = () => (here ? onGoHere(r, false) : onGoOther(r))
                 return (
@@ -360,19 +437,7 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
                     </td>
                     <td className="px-2 py-1.5 align-top" onClick={(e) => here && e.stopPropagation()}>
                       {here ? (
-                        <select
-                          value={r.status}
-                          onChange={(e) => onSetStatus(r.id, e.target.value)}
-                          className="rounded border-0 py-0.5 pr-6 pl-1.5 text-xs font-semibold text-white"
-                          style={{ background: statusOf(r.status).color }}
-                          aria-label="상태 바꾸기"
-                        >
-                          {INST_STATUSES.map((s) => (
-                            <option key={s.id} value={s.id} className="bg-surface text-ink-800">
-                              {s.label}
-                            </option>
-                          ))}
-                        </select>
+                        <StatusSelect value={r.status} onChange={(v) => onSetStatus(r.id, v)} />
                       ) : (
                         <span className="rounded px-1.5 py-0.5 text-xs font-semibold text-white" style={{ background: statusOf(r.status).color }}>
                           {statusOf(r.status).label}
@@ -389,6 +454,11 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
               })}
             </tbody>
           </table>
+        )}
+        {rows.length > shown && (
+          <button onClick={() => setPage({ sig, n: shown + PAGE })} className="w-full border-t border-ink-100 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50">
+            {(rows.length - shown).toLocaleString()}개 더 보기
+          </button>
         )}
       </div>
 
