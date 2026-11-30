@@ -272,7 +272,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
 
       {instListOpen && (
         <Suspense fallback={null}>
-          <InstListDialog store={store} onClose={() => setInstListOpen(false)} />
+          <InstListDialog store={store} cards={all} openIds={openIds} onCardsChanged={onRefresh} onClose={() => setInstListOpen(false)} />
         </Suspense>
       )}
       {bulkOpen && (
