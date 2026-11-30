@@ -87,10 +87,25 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
     if (kept) kept.scrollTop = scrollTop.current
   }
 
+  // 같은 카드 묶음(카드 가져오기로 연결, lib/cardSync.js): 묶음 id → 카드 줄들
+  const mates = useMemo(() => {
+    const m = new Map()
+    for (const r of all) if (r.sync) m.set(r.sync, [...(m.get(r.sync) ?? []), r])
+    return m
+  }, [all])
+  const matesOf = (r) => (r.sync ? (mates.get(r.sync) ?? []) : [])
+  const [choice, setChoice] = useState(null) // 연결된 카드 갈 곳 고르기 { rows, card, x, y }
+
+  // 연결된 카드(다른 곳에도 있음)면 갈 곳을 고르게, 아니면 바로
+  const go = (r, card, e) => {
+    const list = matesOf(r)
+    if (list.length < 2) return onOpenRow(r.doc, r, card)
+    setChoice({ rows: [r, ...list.filter((x) => x !== r)], card, x: e.clientX, y: e.clientY })
+  }
   // Tag. No·Description·Type 칸: 줄 전체 동작(그 자리로) 대신 카드까지 엶
   const openCard = (r) => (e) => {
     e.stopPropagation()
-    onOpenRow(r.doc, r, true)
+    go(r, true, e)
   }
 
   const exportList = () =>
@@ -227,11 +242,16 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
                 const dated = doneDates(r.done ?? instDone(r))
                 const lastDone = dated[dated.length - 1]
                 return (
-                  <tr key={`${r.docId}-${r.id}`} onClick={() => onOpenRow(r.doc, r)} className="group/row cursor-pointer border-t border-ink-100 hover:bg-brand-50/50" title="그 도면을 열고 이 Equipment 로 가기">
+                  <tr key={`${r.docId}-${r.id}`} onClick={(e) => go(r, false, e)} className="group/row cursor-pointer border-t border-ink-100 hover:bg-brand-50/50" title="그 도면을 열고 이 Equipment 로 가기">
                     <td className="px-4 py-2 font-mono text-[13px] whitespace-nowrap text-ink-900" onClick={openCard(r)} title={cardTip}>
                       <button type="button" className="rounded text-left group-hover/row:text-brand-700 group-hover/row:underline focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:outline-none" aria-label={`${r.tag || 'Tag 없음'} 카드 열기`}>
                         {r.tag || <span className="text-ink-400">(Tag 없음)</span>}
                       </button>
+                      {matesOf(r).length > 1 && (
+                        <span className="ml-1.5 inline-flex translate-y-0.5 text-brand-600" title={`연결된 카드 ${matesOf(r).length}개 (어느 쪽에서 고쳐도 같아요). 누르면 갈 곳을 골라요`}>
+                          <LinkIcon />
+                        </span>
+                      )}
                       {r.hidden ? <span className="ml-1.5 text-xs text-ink-400">· 숨김</span> : null}
                     </td>
                     <td className="max-w-[18rem] truncate px-3 py-2 text-ink-700 group-hover/row:text-ink-900" onClick={openCard(r)} title={r.desc ? `${r.desc}\n${cardTip}` : cardTip}>
@@ -270,6 +290,16 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
         </>
       )}
 
+      {choice && (
+        <GoChoice
+          choice={choice}
+          onPick={(r) => {
+            setChoice(null)
+            onOpenRow(r.doc, r, choice.card)
+          }}
+          onClose={() => setChoice(null)}
+        />
+      )}
       {instListOpen && (
         <Suspense fallback={null}>
           <InstListDialog store={store} cards={all} openIds={openIds} onCardsChanged={onRefresh} onClose={() => setInstListOpen(false)} />
@@ -291,3 +321,66 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
 
 const toolBtn =
   'flex items-center gap-1.5 rounded-lg border border-ink-200 bg-surface px-3 py-1.5 text-sm font-medium whitespace-nowrap text-ink-700 shadow-xs transition-colors hover:border-ink-300 hover:bg-ink-50 pointer-coarse:py-2.5'
+
+const LinkIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />
+  </svg>
+)
+
+// 연결된 카드: 누른 자리 옆에 갈 곳 목록 (도면 · 쪽). 바깥 누르기·Esc 로 닫힘, ↑↓ Enter
+function GoChoice({ choice, onPick, onClose }) {
+  const ref = useRef(null)
+  const [pos, setPos] = useState({ left: choice.x, top: choice.y + 8 })
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    const left = Math.max(8, Math.min(choice.x - 16, window.innerWidth - r.width - 8))
+    const top = choice.y + 8 + r.height > window.innerHeight - 8 ? Math.max(8, choice.y - r.height - 8) : choice.y + 8
+    setPos({ left, top })
+    el.querySelector('button')?.focus({ preventScroll: true })
+  }, [choice])
+  useEffect(() => {
+    const down = (e) => !ref.current?.contains(e.target) && onClose()
+    const key = (e) => e.key === 'Escape' && onClose()
+    const t = setTimeout(() => window.addEventListener('pointerdown', down), 0)
+    window.addEventListener('keydown', key)
+    window.addEventListener('scroll', onClose, true)
+    return () => {
+      clearTimeout(t)
+      window.removeEventListener('pointerdown', down)
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('scroll', onClose, true)
+    }
+  }, [onClose])
+  const move = (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    e.preventDefault()
+    const btns = [...ref.current.querySelectorAll('button')]
+    const i = btns.indexOf(document.activeElement)
+    btns[(i + (e.key === 'ArrowDown' ? 1 : btns.length - 1)) % btns.length]?.focus()
+  }
+  return (
+    <div ref={ref} role="menu" onKeyDown={move} style={pos} className="fixed z-50 w-72 max-w-[calc(100vw-1rem)] rounded-xl bg-surface p-1.5 shadow-xl ring-1 ring-ink-200">
+      <div className="flex items-center gap-1.5 px-2 pt-1 pb-1.5 text-xs text-ink-500">
+        <span className="text-brand-600">
+          <LinkIcon />
+        </span>
+        {choice.card ? '어느 도면의 카드를 열까요?' : '어느 도면으로 갈까요?'}
+      </div>
+      {choice.rows.map((r, i) => (
+        <button
+          key={`${r.docId}-${r.id}`}
+          role="menuitem"
+          onClick={() => onPick(r)}
+          className="flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-ink-800 hover:bg-brand-50 focus-visible:bg-brand-50 focus-visible:outline-none"
+        >
+          <span className="min-w-0 flex-1 truncate">{r.docName}</span>
+          <span className="shrink-0 text-xs text-ink-400 tabular-nums">{r.page}쪽</span>
+          {i === 0 && <span className="shrink-0 rounded bg-ink-100 px-1.5 text-[11px] text-ink-500">이 줄</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
