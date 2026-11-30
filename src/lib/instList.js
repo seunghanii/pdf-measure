@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from 'react'
 
 const KEY = 'pdf-measure:inst-list'
-export const EMPTY_INST_LIST = { rows: [], name: '', at: 0 }
+export const EMPTY_INST_LIST = { rows: [], name: '', at: 0, edited: 0 }
 export const MAX_ROWS = 50000
 
 // 비교용 열쇠: 기호·띄어쓰기 모두 뺌 ("FT-1001" = "FT 1001" = "ft1001")
@@ -47,7 +47,7 @@ export function normalizeInstList(l) {
     const type = str(r?.type, 20).toUpperCase()
     for (const tag of splitTag(str(r?.tag, 80))) if (listKey(tag)) rows.push({ tag, desc, type })
   }
-  return { rows, name: str(l.name, 200), at: Number(l.at) || 0 }
+  return { rows, name: str(l.name, 200), at: Number(l.at) || 0, edited: Number(l.edited) || 0 }
 }
 
 const keyOf = (scope) => (scope ? `${KEY}:${scope}` : KEY)
@@ -112,6 +112,72 @@ export async function replaceInstList(store, list) {
   setCurrent(next)
   await store?.saveInstList?.(next)
   return next
+}
+
+// ---------- 앱 안에서 고치기 (Inst list 창 표) ----------
+// 한 칸 고칠 때마다 목록 전체를 저장. 저장은 차례대로 하나씩, 저장하는 사이 또 고치면 마지막 것만 한 번 더
+let saving = null
+let queued = null
+function saveInOrder(store, list) {
+  if (!store?.saveInstList) return Promise.resolve()
+  if (saving) {
+    queued = { store, list }
+    return saving
+  }
+  saving = Promise.resolve(store.saveInstList(list))
+    .catch((e) => {
+      console.warn('Inst list 저장 실패', e)
+      throw e
+    })
+    .finally(() => {
+      saving = null
+      if (queued) {
+        const q = queued
+        queued = null
+        saveInOrder(q.store, q.list).catch(() => {})
+      }
+    })
+  return saving
+}
+
+// 줄 목록을 통째로 바꾸고 저장 (이름·올린 파일은 그대로, 고친 시각만)
+export function setInstRows(store, rows) {
+  const now = Date.now()
+  const next = normalizeInstList({ ...current, rows, at: now, edited: now })
+  setCurrent(next)
+  return saveInOrder(store, next)
+}
+
+// 한 줄 고치기: tag 로 찾은 줄에 patch ({ tag?, desc?, type? }). Tag 를 바꿀 때 다른 줄과 겹치면 'dup'
+export function editInstRow(store, tag, patch) {
+  const k = listKey(tag)
+  const i = current.rows.findIndex((r) => listKey(r.tag) === k)
+  if (i < 0) return { error: 'missing' }
+  const row = { ...current.rows[i], ...patch }
+  if ('tag' in patch) {
+    row.tag = String(patch.tag ?? '').toUpperCase().trim()
+    if (!listKey(row.tag)) return { error: 'empty' }
+    const keys = splitTag(row.tag).map(listKey)
+    if (current.rows.some((r, j) => j !== i && keys.includes(listKey(r.tag)))) return { error: 'dup' }
+  }
+  const rows = current.rows.slice()
+  rows[i] = row
+  return { saved: setInstRows(store, rows) }
+}
+
+// 줄 더하기 (맨 위에). 이미 있는 Tag 면 'dup'
+export function addInstRow(store, row) {
+  const tag = String(row?.tag ?? '').toUpperCase().trim()
+  if (!listKey(tag)) return { error: 'empty' }
+  const keys = splitTag(tag).map(listKey)
+  if (current.rows.some((r) => keys.includes(listKey(r.tag)))) return { error: 'dup' }
+  return { saved: setInstRows(store, [{ tag, desc: row.desc ?? '', type: row.type ?? '' }, ...current.rows]) }
+}
+
+// 줄 지우기 (Tag 여러 개)
+export function removeInstRows(store, tags) {
+  const drop = new Set(tags.map(listKey))
+  return { saved: setInstRows(store, current.rows.filter((r) => !drop.has(listKey(r.tag)))) }
 }
 
 function getIndex() {

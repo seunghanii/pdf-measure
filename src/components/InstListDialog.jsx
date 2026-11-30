@@ -1,8 +1,9 @@
 import Dialog from './Dialog'
-import { useMemo, useRef, useState } from 'react'
-import { downloadCsv, instListCsv, listKey, readInstFile, replaceInstList, useInstList } from '../lib/instList'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { addInstRow, downloadCsv, editInstRow, getInstList, instListCsv, listKey, readInstFile, removeInstRows, replaceInstList, setInstRows, useInstList } from '../lib/instList'
 
 // 홈 "Inst list setting": CSV/엑셀(제목 칸 Tag. No · Description · Type 을 찾아 그 아래, 엑셀은 모든 시트 합침)을 올려 계기 목록 전체를 바꿈.
+// 지금 목록 표에서 바로 고치기도 됨: 칸을 눌러 고치고 Enter(또는 다른 곳 누르기)로 저장, 줄 더하기·지우기, 되돌리기.
 // 이 목록은 Equipment 박스에 Tag. No 가 들어갈 때 Description·Type 을 채우는 데 씀 (lib/instList.js)
 const SHOW = 200 // 표에 한 번에 보이는 줄
 
@@ -59,6 +60,162 @@ function Table({ rows, empty }) {
   )
 }
 
+const ERR = {
+  dup: (t) => `${t} 는 이미 목록에 있어요.`,
+  empty: () => 'Tag. No 는 비워 둘 수 없어요. 줄을 없애려면 오른쪽 × 를 눌러 주세요.',
+}
+
+// 고칠 수 있는 칸: 평소엔 글처럼 보이고, 누르면 입력. Enter·다른 곳 누르기 = 저장, Esc = 취소
+// onCommit 이 false 를 돌려주면 원래 값으로
+function Cell({ value, onCommit, label, className = '', list }) {
+  const reset = (el) => {
+    el.value = value
+  }
+  return (
+    <input
+      key={value}
+      defaultValue={value}
+      aria-label={label}
+      list={list}
+      spellCheck={false}
+      autoComplete="off"
+      onBlur={(e) => {
+        const v = e.target.value.trim()
+        if (v === value) return
+        if (onCommit(v) === false) reset(e.target)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          e.currentTarget.blur()
+        } else if (e.key === 'Escape') {
+          e.stopPropagation()
+          reset(e.currentTarget)
+          e.currentTarget.blur()
+        }
+      }}
+      className={`w-full min-w-0 rounded bg-transparent px-1.5 py-0.5 outline-none hover:bg-ink-50 focus:bg-surface focus:ring-2 focus:ring-brand-300 ${className}`}
+    />
+  )
+}
+
+const cellBase = {
+  tag: 'font-semibold tabular-nums text-ink-800 uppercase',
+  desc: 'text-ink-700',
+  type: 'font-semibold text-ink-600 uppercase',
+}
+
+// 지금 목록 표 (고치기)
+function EditTable({ rows, empty, onEdit, onRemove, adding, onAdd, onCancelAdd, types }) {
+  const addRef = useRef(null)
+  useEffect(() => {
+    if (adding) addRef.current?.querySelector('input')?.focus()
+  }, [adding])
+  const submitAdd = () => {
+    const box = addRef.current
+    if (!box) return
+    const [tag, desc, type] = [...box.querySelectorAll('input')]
+    if (onAdd({ tag: tag.value, desc: desc.value, type: type.value }) !== false) {
+      tag.value = ''
+      desc.value = ''
+      type.value = ''
+      tag.focus()
+    }
+  }
+  const addKey = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      submitAdd()
+    } else if (e.key === 'Escape') {
+      e.stopPropagation()
+      onCancelAdd()
+    }
+  }
+  const addInput = 'w-full min-w-0 rounded border border-ink-200 bg-surface px-1.5 py-0.5 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100'
+  return (
+    <div className="mt-2 max-h-[50vh] overflow-auto rounded-lg ring-1 ring-ink-200">
+      <datalist id="inst-list-types">
+        {types.map((t) => (
+          <option key={t} value={t} />
+        ))}
+      </datalist>
+      <table className="w-full table-fixed text-left text-xs">
+        <colgroup>
+          <col className="w-[34%]" />
+          <col />
+          <col className="w-20" />
+          <col className="w-8" />
+        </colgroup>
+        <thead className="sticky top-0 z-10 bg-ink-50 text-ink-500">
+          <tr>
+            <th className="px-3 py-1.5 font-semibold">Tag. No</th>
+            <th className="px-3 py-1.5 font-semibold">Description</th>
+            <th className="px-3 py-1.5 font-semibold">Type</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-ink-100">
+          {adding && (
+            <tr ref={addRef} className="bg-brand-50" onKeyDown={addKey}>
+              <td className="px-1.5 py-1">
+                <input placeholder="Tag. No" aria-label="새 Tag. No" spellCheck={false} autoComplete="off" className={`${addInput} ${cellBase.tag}`} />
+              </td>
+              <td className="px-1.5 py-1">
+                <input placeholder="Description" aria-label="새 Description" spellCheck={false} autoComplete="off" className={`${addInput} ${cellBase.desc}`} />
+              </td>
+              <td className="px-1.5 py-1">
+                <input placeholder="Type" aria-label="새 Type" list="inst-list-types" spellCheck={false} autoComplete="off" className={`${addInput} ${cellBase.type}`} />
+              </td>
+              <td className="px-1 py-1">
+                <button onClick={submitAdd} title="더하기 (Enter)" aria-label="이 줄 더하기" className="rounded p-1 text-brand-700 hover:bg-brand-100">
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                    <path d="M5 12l5 5 9-10" />
+                  </svg>
+                </button>
+              </td>
+            </tr>
+          )}
+          {rows.length === 0 && !adding ? (
+            <tr>
+              <td colSpan={4} className="px-2 py-6 text-center text-ink-400">
+                {empty}
+              </td>
+            </tr>
+          ) : (
+            rows.slice(0, SHOW).map((r, i) => (
+              <tr key={i} className="group">
+                <td className="px-1.5 py-0.5">
+                  <Cell value={r.tag} label={`${r.tag} Tag. No`} className={cellBase.tag} onCommit={(v) => onEdit(r.tag, { tag: v })} />
+                </td>
+                <td className="px-1.5 py-0.5">
+                  <Cell value={r.desc} label={`${r.tag} Description`} className={cellBase.desc} onCommit={(v) => onEdit(r.tag, { desc: v })} />
+                </td>
+                <td className="px-1.5 py-0.5">
+                  <Cell value={r.type} label={`${r.tag} Type`} list="inst-list-types" className={cellBase.type} onCommit={(v) => onEdit(r.tag, { type: v })} />
+                </td>
+                <td className="px-1 py-0.5 text-center">
+                  <button
+                    onClick={() => onRemove(r.tag)}
+                    title="이 줄 지우기"
+                    aria-label={`${r.tag} 줄 지우기`}
+                    className="rounded p-1 text-ink-300 opacity-100 hover:bg-warn-50 hover:text-warn-700 focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </button>
+                </td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+const UNDO_MAX = 30
+
 export default function InstListDialog({ store, onClose }) {
   const list = useInstList()
   const inputRef = useRef(null)
@@ -68,6 +225,58 @@ export default function InstListDialog({ store, onClose }) {
   const [busy, setBusy] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const [done, setDone] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [undo, setUndo] = useState([]) // 고치기 전 줄 목록들 (마지막이 가장 최근)
+  const [saveState, setSaveState] = useState('') // '' | 'saving' | 'saved' | 'failed'
+
+  const types = useMemo(() => [...new Set(list.rows.map((r) => r.type).filter(Boolean))].sort(), [list.rows])
+
+  // 고치기 공통: 고치기 전 목록을 되돌리기에 넣고, 저장 상태 표시
+  const track = (res, before) => {
+    if (res.error) {
+      return res
+    }
+    setUndo((u) => [...u.slice(-(UNDO_MAX - 1)), before])
+    setError('')
+    setDone('')
+    setSaveState('saving')
+    res.saved.then(
+      () => setSaveState((s) => (s === 'saving' ? 'saved' : s)),
+      () => setSaveState('failed'),
+    )
+    return res
+  }
+  const edit = (tag, patch) => {
+    const before = getInstList().rows
+    const res = track(editInstRow(store, tag, patch), before)
+    if (res.error) {
+      setError(ERR[res.error]?.(patch.tag ?? tag) ?? '고치지 못했어요.')
+      return false
+    }
+  }
+  const add = (row) => {
+    const before = getInstList().rows
+    const res = track(addInstRow(store, row), before)
+    if (res.error) {
+      setError(ERR[res.error]?.(String(row.tag).toUpperCase().trim()) ?? '더하지 못했어요.')
+      return false
+    }
+  }
+  const remove = (tag) => {
+    const before = getInstList().rows
+    track(removeInstRows(store, [tag]), before)
+  }
+  const undoLast = () => {
+    const prev = undo[undo.length - 1]
+    if (!prev) return
+    setUndo((u) => u.slice(0, -1))
+    setError('')
+    setSaveState('saving')
+    setInstRows(store, prev).then(
+      () => setSaveState('saved'),
+      () => setSaveState('failed'),
+    )
+  }
 
   const shown = useMemo(() => {
     const words = query.toUpperCase().split(/\s+/).filter(Boolean)
@@ -103,6 +312,8 @@ export default function InstListDialog({ store, onClose }) {
     try {
       await replaceInstList(store, { rows: pending.rows, name: pending.name })
       setDone(`${pending.rows.length.toLocaleString()}개로 바꿨어요.`)
+      setUndo([])
+      setSaveState('')
       setPending(null)
       setQuery('')
     } catch (e) {
@@ -142,7 +353,7 @@ export default function InstListDialog({ store, onClose }) {
       onEscape={() => (pending ? setPending(null) : onClose())}
       labelledBy="inst-list-title"
       overlayProps={dragProps}
-      className={`flex max-h-full w-full max-w-2xl flex-col rounded-2xl bg-surface p-5 shadow-xl ${dragOver ? 'ring-4 ring-brand-300' : ''}`}
+      className={`flex max-h-full w-full max-w-3xl flex-col rounded-2xl bg-surface p-5 shadow-xl ${dragOver ? 'ring-4 ring-brand-300' : ''}`}
     >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -160,12 +371,12 @@ export default function InstListDialog({ store, onClose }) {
           </button>
         </div>
 
-        <div className="mt-4 rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-600 ring-1 ring-ink-200">
+        <div className="mt-4 rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-600 ring-1 ring-ink-200" hidden={!pending && list.rows.length > 0}>
           <div className="font-semibold text-ink-800">파일 양식</div>
           <div className="mt-1">
             제목 칸 <b>Tag. No</b> · <b>Description</b> · <b>Type</b> 을 찾아 그 아래 줄을 모두 읽어요. 제목은 어느 줄·열에 있어도 돼요 (못 찾으면 1행 제목, A·B·C 열). 엑셀(.xlsx·.xlsm)은 보이는 시트를 모두 합쳐요.
           </div>
-          <div className="mt-1 text-ink-500">올릴 때마다 지금 목록 전체를 새 파일 내용으로 바꿔요.</div>
+          <div className="mt-1 text-ink-500">올릴 때마다 지금 목록 전체를 새 파일 내용으로 바꿔요. 몇 줄만 고칠 때는 아래 표에서 바로 고치면 돼요.</div>
         </div>
 
         {pending ? (
@@ -234,7 +445,9 @@ export default function InstListDialog({ store, onClose }) {
                   지금 목록 <b className="tabular-nums">{list.rows.length.toLocaleString()}</b>개
                   {list.at > 0 && (
                     <span className="ml-2 text-xs text-ink-400">
-                      {list.name} · {fmtTime(list.at)}
+                      {list.name}
+                      {list.name && ' · '}
+                      {list.edited ? `앱에서 고침 ${fmtTime(list.edited)}` : fmtTime(list.at)}
                     </span>
                   )}
                 </div>
@@ -249,7 +462,45 @@ export default function InstListDialog({ store, onClose }) {
                   />
                 )}
               </div>
-              <Table rows={shown} empty={list.rows.length ? '찾는 Tag. No 가 없어요.' : '아직 올린 목록이 없어요.'} />
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => {
+                    setAdding(true)
+                    setQuery('')
+                  }}
+                  disabled={adding}
+                  className={`${btn} !px-2.5 !py-1 text-xs text-brand-700 ring-1 ring-ink-200 hover:bg-brand-50`}
+                >
+                  + 줄 더하기
+                </button>
+                {adding && (
+                  <button onClick={() => setAdding(false)} className={`${btn} !px-2.5 !py-1 text-xs text-ink-600 hover:bg-ink-100`}>
+                    더하기 닫기
+                  </button>
+                )}
+                <button
+                  onClick={undoLast}
+                  disabled={!undo.length}
+                  className={`${btn} !px-2.5 !py-1 text-xs text-ink-600 ring-1 ring-ink-200 hover:bg-ink-100`}
+                  title="방금 고친 것 되돌리기 (이 창을 연 동안)"
+                >
+                  되돌리기{undo.length ? ` ${undo.length}` : ''}
+                </button>
+                <span className="text-xs text-ink-400">칸을 눌러 바로 고치고 Enter 로 저장해요.</span>
+                <span className={`ml-auto text-xs ${saveState === 'failed' ? 'text-warn-700' : 'text-ink-400'}`} aria-live="polite">
+                  {saveState === 'saving' ? '저장 중…' : saveState === 'saved' ? '저장됨' : saveState === 'failed' ? '서버 저장 실패 (이 브라우저엔 저장됨)' : ''}
+                </span>
+              </div>
+              <EditTable
+                rows={shown}
+                empty={list.rows.length ? '찾는 Tag. No 가 없어요.' : '아직 목록이 없어요. 파일을 올리거나 “+ 줄 더하기”로 하나씩 넣어 보세요.'}
+                onEdit={edit}
+                onRemove={remove}
+                adding={adding}
+                onAdd={add}
+                onCancelAdd={() => setAdding(false)}
+                types={types}
+              />
               {shown.length > SHOW && (
                 <div className="mt-1 text-xs text-ink-400">
                   {shown.length.toLocaleString()}개 중 처음 {SHOW}줄만 보여요. 찾기로 좁혀 보세요.
@@ -257,7 +508,7 @@ export default function InstListDialog({ store, onClose }) {
               )}
               {list.rows.length > 0 && (
                 <p className="mt-3 text-xs text-pretty text-ink-500">
-                  이미 만든 Equipment 는 그대로예요. 박스를 열면 Tag. No 아래 “목록 값으로 채우기”로 맞출 수 있어요.
+                  목록을 고쳐도 이미 만든 Equipment 는 그대로예요. 박스를 열면 Tag. No 아래 “목록 값으로 채우기”로 맞출 수 있어요.
                 </p>
               )}
             </div>
