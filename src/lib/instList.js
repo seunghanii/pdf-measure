@@ -160,9 +160,14 @@ export function editInstRow(store, tag, patch) {
     const keys = splitTag(row.tag).map(listKey)
     if (current.rows.some((r, j) => j !== i && keys.includes(listKey(r.tag)))) return { error: 'dup' }
   }
+  const prev = current.rows[i]
   const rows = current.rows.slice()
   rows[i] = row
-  return { saved: setInstRows(store, rows) }
+  const saved = setInstRows(store, rows)
+  // 카드에 옮길 것 (lib/instListCards.js). / 로 여러 태그가 되면 Tag 는 옮기지 않음
+  const one = splitTag(row.tag).length === 1
+  const after = { tag: one ? row.tag.toUpperCase() : prev.tag, desc: cleanDesc(row.desc), type: str(row.type, 20).toUpperCase() }
+  return { saved, change: { from: prev.tag, old: { desc: prev.desc, type: prev.type }, row: after } }
 }
 
 // 줄 더하기 (맨 위에). 이미 있는 Tag 면 'dup'
@@ -171,7 +176,9 @@ export function addInstRow(store, row) {
   if (!listKey(tag)) return { error: 'empty' }
   const keys = splitTag(tag).map(listKey)
   if (current.rows.some((r) => keys.includes(listKey(r.tag)))) return { error: 'dup' }
-  return { saved: setInstRows(store, [{ tag, desc: row.desc ?? '', type: row.type ?? '' }, ...current.rows]) }
+  const saved = setInstRows(store, [{ tag, desc: row.desc ?? '', type: row.type ?? '' }, ...current.rows])
+  const change = keys.length === 1 ? { from: tag, old: { desc: '', type: '' }, row: { tag, desc: cleanDesc(row.desc), type: str(row.type, 20).toUpperCase() } } : null
+  return { saved, change }
 }
 
 // 줄 지우기 (Tag 여러 개)

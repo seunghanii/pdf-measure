@@ -1,5 +1,6 @@
 import Dialog from './Dialog'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { applyToCards, docsFor } from '../lib/instListCards'
 import { addInstRow, downloadCsv, editInstRow, getInstList, instListCsv, listKey, readInstFile, removeInstRows, replaceInstList, setInstRows, useInstList } from '../lib/instList'
 
 // 홈 "Inst list setting": CSV/엑셀(제목 칸 Tag. No · Description · Type 을 찾아 그 아래, 엑셀은 모든 시트 합침)을 올려 계기 목록 전체를 바꿈.
@@ -216,7 +217,10 @@ function EditTable({ rows, empty, onEdit, onRemove, adding, onAdd, onCancelAdd, 
 
 const UNDO_MAX = 30
 
-export default function InstListDialog({ store, onClose }) {
+// 카드에 옮긴 것을 되돌릴 때: 새 값 → 예전 값
+const inverse = (ch) => ch && { from: ch.row.tag, old: { desc: ch.row.desc, type: ch.row.type }, row: { tag: ch.from, desc: ch.old.desc, type: ch.old.type } }
+
+export default function InstListDialog({ store, cards = [], openIds = [], onCardsChanged, onClose }) {
   const list = useInstList()
   const inputRef = useRef(null)
   const [query, setQuery] = useState('')
@@ -228,6 +232,32 @@ export default function InstListDialog({ store, onClose }) {
   const [adding, setAdding] = useState(false)
   const [undo, setUndo] = useState([]) // 고치기 전 줄 목록들 (마지막이 가장 최근)
   const [saveState, setSaveState] = useState('') // '' | 'saving' | 'saved' | 'failed'
+  const [cardMsg, setCardMsg] = useState(null) // { busy, done, failed, skipped }
+  const cardQueue = useRef(Promise.resolve())
+  const cardsRef = useRef(cards)
+  useEffect(() => {
+    cardsRef.current = cards
+  })
+
+  // 같은 Tag 카드도 바꾸기 (모든 도면). 차례대로 하나씩
+  // 이 브라우저 저장(로그인 안 함)에서는 열린 탭이 나중에 덮어쓸 수 있어 그 도면은 건너뜀 (상태 일괄 변경과 같음)
+  const toCards = (change) => {
+    if (!change) return
+    const docs = docsFor(cardsRef.current, [change])
+    if (!docs.length) return
+    const skip = store.kind !== 'cloud' ? openIds : []
+    setCardMsg((m) => ({ ...(m ?? { done: 0, failed: 0, skipped: 0 }), busy: true }))
+    cardQueue.current = cardQueue.current.then(async () => {
+      try {
+        const res = await applyToCards(store, docs, [change], { skip })
+        setCardMsg((m) => ({ busy: false, done: (m?.done ?? 0) + res.done, failed: (m?.failed ?? 0) + res.failed.length, skipped: (m?.skipped ?? 0) + res.skipped.length }))
+        if (res.done) onCardsChanged?.()
+      } catch (e) {
+        console.warn('카드 바꾸기 실패', e)
+        setCardMsg((m) => ({ ...(m ?? { done: 0, skipped: 0 }), busy: false, failed: (m?.failed ?? 0) + docs.length }))
+      }
+    })
+  }
 
   const types = useMemo(() => [...new Set(list.rows.map((r) => r.type).filter(Boolean))].sort(), [list.rows])
 
@@ -236,7 +266,8 @@ export default function InstListDialog({ store, onClose }) {
     if (res.error) {
       return res
     }
-    setUndo((u) => [...u.slice(-(UNDO_MAX - 1)), before])
+    setUndo((u) => [...u.slice(-(UNDO_MAX - 1)), { rows: before, change: inverse(res.change) }])
+    toCards(res.change)
     setError('')
     setDone('')
     setSaveState('saving')
@@ -272,7 +303,8 @@ export default function InstListDialog({ store, onClose }) {
     setUndo((u) => u.slice(0, -1))
     setError('')
     setSaveState('saving')
-    setInstRows(store, prev).then(
+    toCards(prev.change)
+    setInstRows(store, prev.rows).then(
       () => setSaveState('saved'),
       () => setSaveState('failed'),
     )
@@ -486,9 +518,17 @@ export default function InstListDialog({ store, onClose }) {
                 >
                   되돌리기{undo.length ? ` ${undo.length}` : ''}
                 </button>
-                <span className="text-xs text-ink-400">칸을 눌러 바로 고치고 Enter 로 저장해요.</span>
+                <span className="text-xs text-ink-400">칸을 눌러 고치고 Enter 로 저장해요. 같은 Tag 카드도 함께 바뀌어요.</span>
                 <span className={`ml-auto text-xs ${saveState === 'failed' ? 'text-warn-700' : 'text-ink-400'}`} aria-live="polite">
                   {saveState === 'saving' ? '저장 중…' : saveState === 'saved' ? '저장됨' : saveState === 'failed' ? '서버 저장 실패 (이 브라우저엔 저장됨)' : ''}
+                  {cardMsg && (
+                    <span className={cardMsg.failed ? 'text-warn-700' : ''}>
+                      {saveState ? ' · ' : ''}
+                      {cardMsg.busy ? '카드 바꾸는 중…' : `카드 ${cardMsg.done.toLocaleString()}개 바꿈`}
+                      {cardMsg.failed > 0 && ` · 도면 ${cardMsg.failed}개 저장 실패`}
+                      {cardMsg.skipped > 0 && ` · 열린 도면 ${cardMsg.skipped}개 건너뜀`}
+                    </span>
+                  )}
                 </span>
               </div>
               <EditTable
@@ -508,7 +548,7 @@ export default function InstListDialog({ store, onClose }) {
               )}
               {list.rows.length > 0 && (
                 <p className="mt-3 text-xs text-pretty text-ink-500">
-                  목록을 고쳐도 이미 만든 Equipment 는 그대로예요. 박스를 열면 Tag. No 아래 “목록 값으로 채우기”로 맞출 수 있어요.
+                  표에서 고치면 같은 Tag. No 의 Equipment 카드(모든 도면)도 함께 바뀌어요. 파일을 올려 통째로 바꿀 때는 카드는 그대로라, 박스를 열고 “목록 값으로 채우기”로 맞춰 주세요.
                 </p>
               )}
             </div>
