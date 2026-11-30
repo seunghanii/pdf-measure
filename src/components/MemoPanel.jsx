@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cachedImageUrl, getImageBlob, isImageFile, newImageId, prepareImage, rememberImage } from '../lib/images'
 import { memoSummary, migrateMemo } from '../lib/memo'
 import { setMemoDock, useMemoDock } from '../lib/memoDock'
@@ -11,7 +11,7 @@ import { InstFields, IssueFields, RelatedDocs } from './InstCard'
 import ExcelFiles from './ExcelFiles'
 import CableSchedules, { CablePicker } from './CableSchedules'
 import { MAX_EXCEL_BYTES, XLSM_TYPE, XLSX_TYPE, excelType, isExcelFile, isOldExcel, newFileId } from '../lib/excel'
-import { DEFAULT_STATUS, statusOf } from '../lib/instrument'
+import { DEFAULT_STATUS, statusOf, tagKey } from '../lib/instrument'
 const CardImport = lazy(() => import('./CardImport'))
 
 // 메모 사진은 자세히 볼 수 있게 도면 사진보다 크게 저장
@@ -53,6 +53,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
   const [editorKey, setEditorKey] = useState(0) // 다른 곳(같은 카드 맞추기 등)에서 글이 바뀌면 글 상자를 새로 그림
   const lastText = useRef(initialText) // 이 글 상자가 마지막으로 보낸(또는 받은) 글
   const [importing, setImporting] = useState(false) // 카드 가져오기 창
+  const [dupHidden, setDupHidden] = useState('') // 같은 Tag 안내를 닫은 Tag (그 Tag 동안 다시 안 띄움)
   const [viewing, setViewing] = useState(null) // 크게 보는 사진 { ids, index }
   const [cablePick, setCablePick] = useState(false) // Cable schedule 가져오기 창
   const [previewing, setPreviewing] = useState(null) // 미리 보는 관련 도면 { id, name, page, role }
@@ -275,6 +276,22 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
     window.addEventListener('pointercancel', up)
   }
 
+  // 같은 Tag 카드가 다른 곳(이 도면의 다른 박스, 다른 도면)에 이미 있는지. 이미 서로 맞춘 카드는 빼고
+  const tagK = memo.inst ? tagKey(memo.inst.tag) : ''
+  const dups = useMemo(() => {
+    if (!tagK) return []
+    const out = []
+    for (const m of allItems ?? [])
+      if (m.id !== memo.id && m.type === 'memo' && m.inst && tagKey(m.inst.tag) === tagK && !(memo.sync && m.sync === memo.sync)) out.push({ docId, docName: '이 도면', page: m.page ?? 1 })
+    for (const d of otherDocs ?? []) {
+      if (d.id === docId) continue
+      for (const r of d.summary?.inst ?? [])
+        if (tagKey(r.tag) === tagK && !(memo.sync && r.sync === memo.sync)) out.push({ docId: d.id, docName: library?.aliases?.[d.id] ?? d.name, page: r.page ?? 1 })
+    }
+    return out
+  }, [tagK, allItems, otherDocs, memo.id, memo.sync, docId, library])
+  const dupHint = onImportCard && dups.length > 0 && dupHidden !== tagK
+
   const color = memo.color ?? '#f59e0b'
   // 계기 카드로 만들기 / 계기 정보 빼기 (빼도 글·사진·연결은 그대로)
   // 뺄 때 태그·종류·상태는 instKept 에 넣어 두고, 다시 계기 카드로 만들면 되살림.
@@ -467,6 +484,31 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
         {busy > 0 && <div className="px-4 pb-3 text-xs text-ink-400">사진 넣는 중…</div>}
       </div>
 
+      {/* 같은 Tag 카드가 이미 있으면 살짝 안내 (카드 가져오기로 연결) */}
+      {dupHint && (
+        <div role="status" className="flex items-center gap-2 border-t border-brand-100 bg-brand-50 px-3 py-1.5 text-xs text-brand-800">
+          <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-brand-600" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8h.01M11 12h1v4h1" />
+          </svg>
+          <span className="min-w-0 flex-1">
+            같은 Tag 카드가 이미 있어요
+            <span className="text-brand-600">
+              {' '}
+              ({dups[0].docName}
+              {dups[0].page > 1 ? ` ${dups[0].page}쪽` : ''}
+              {dups.length > 1 ? ` 외 ${dups.length - 1}개` : ''})
+            </span>
+            . <b className="font-semibold">카드 가져오기</b>로 내용을 가져와 연결할 수 있어요.
+          </span>
+          <button onClick={() => setDupHidden(tagK)} className="shrink-0 rounded p-0.5 text-brand-500 hover:bg-brand-100 hover:text-brand-800" aria-label="안내 닫기" title="안내 닫기">
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+      )}
+
       {/* 아래: 사진 넣기, 지우기 */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-ink-100 px-3 py-1.5">
         <button
@@ -530,7 +572,9 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
               flush()
               setImporting(true)
             }}
-            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-ink-600 ring-1 ring-ink-300 hover:bg-ink-100"
+            className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+              dupHint ? 'bg-brand-600 text-white shadow-sm ring-2 ring-brand-300 hover:bg-brand-press' : 'text-ink-600 ring-1 ring-ink-300 hover:bg-ink-100'
+            }`}
             title="다른 곳에 만든 같은 Tag 카드의 내용을 가져와 서로 맞추기 (어느 쪽에서 고쳐도 같아져요)"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
