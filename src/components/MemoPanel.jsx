@@ -290,7 +290,8 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
     }
     return out
   }, [tagK, allItems, otherDocs, memo.id, memo.sync, docId, library])
-  const dupHint = onImportCard && dups.length > 0 && dupHidden !== tagK
+  // 이미 다른 카드와 연결(맞춤)했으면 안내·강조 안 함
+  const dupHint = onImportCard && !memo.sync && dups.length > 0 && dupHidden !== tagK
 
   const color = memo.color ?? '#f59e0b'
   // 계기 카드로 만들기 / 계기 정보 빼기 (빼도 글·사진·연결은 그대로)
