@@ -1643,7 +1643,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
           />
           {/* 왼쪽 아래 메모장 단추: 계기 목록 창·아래에 길게 놓인 박스 메모가 그 자리를 덮을 때는 단추만 숨김 */}
           <NotepadFloat store={store} open={!!notepadOpen} setOpen={(v) => setNotepadOpen?.(v)} hideButton={!!instPanel || (!!memoItem && memoDock === 'bottom')} />
-          {boxPick && <BoxPickBar from={boxPick.fromName} same={boxPick.from === doc.id} onCancel={() => onFinishBoxPick({ cancelled: true })} />}
+          {boxPick && <BoxPickBar from={boxPick.fromName} same={boxPick.from === doc.id} card={boxPick.card} onCancel={() => onFinishBoxPick({ cancelled: true })} />}
           {instPanel && (
             <Suspense fallback={null}>
               <InstrumentPanel
@@ -1823,7 +1823,9 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
                   const back = linkBox
                     ? { id: doc.id, name: fileName, page: linkItem.page ?? 1, item: linkItem.id, itemName: itemLabel(linkItem), rect: itemRect(linkItem), color: linkItem.color }
                     : null
-                  onStartBoxPick({ from: doc.id, fromName: fileName, memoId: linkItem.id, index: linkPicking.index ?? null, fresh: !!linkPicking.fresh, target, back })
+                  // 안내 줄에 어느 카드의 연결인지 보이게 Tag. No·Description 을 함께 넘김
+                  const card = linkItem.inst ? { tag: String(linkItem.inst.tag ?? '').trim(), desc: String(linkItem.inst.desc ?? '').trim() } : null
+                  onStartBoxPick({ from: doc.id, fromName: fileName, memoId: linkItem.id, index: linkPicking.index ?? null, fresh: !!linkPicking.fresh, target, back, card })
                   setLinkPicking(null)
                   setMemoOpen(null)
                 }
@@ -1929,11 +1931,19 @@ function PageNavButton({ pageNum, numPages, onClick }) {
 }
 
 // 박스 고르기 안내 (도면 위쪽 가운데). 항목을 누르면 고르고, Esc·취소로 그만둠
-function BoxPickBar({ from, same, onCancel }) {
+// card: 연결을 고르는 Equipment 카드의 { tag, desc } (있으면 앞에 보임)
+function BoxPickBar({ from, same, card, onCancel }) {
+  const hasCard = card && (card.tag || card.desc)
   return (
     <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4">
       <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-brand-700 py-1.5 pr-1.5 pl-4 text-sm text-white shadow-lg">
         <BoxIcon className="h-4 w-4 shrink-0" />
+        {hasCard && (
+          <span className="flex min-w-0 shrink items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5" title={[card.tag, card.desc].filter(Boolean).join(' · ')}>
+            {card.tag && <span className="shrink-0 font-semibold tabular-nums">{card.tag}</span>}
+            {card.desc && <span className="min-w-0 truncate text-white/85">{card.desc}</span>}
+          </span>
+        )}
         <span className="min-w-0 truncate">
           연결할 박스를 누르거나 새로 그리세요
           {!same && from && <span className="text-white/70"> · 고르면 "{from}" 로 돌아가요</span>}
