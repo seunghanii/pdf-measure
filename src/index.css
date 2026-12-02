@@ -166,6 +166,10 @@
 .search-flash {
   animation: search-flash 2.6s ease-out forwards;
 }
+/* 박스 고르기 중 같은 Tag 자리: 세 번 깜빡이고 사라짐 */
+.tag-pulse {
+  animation: search-flash 3.2s ease-out forwards;
+}
 /* 숨긴 항목을 검색으로 찾았을 때: 깜빡이는 동안만 흐리게 보였다가 사라짐 */
 @keyframes search-peek {
   0%, 75% { opacity: 0.6; }
