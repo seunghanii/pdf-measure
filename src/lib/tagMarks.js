@@ -34,5 +34,7 @@ export function tagMarks(tag, index, items, selfId) {
       out.push({ page: h.page, rect: h.rect })
     }
   }
+  // 쪽 → 위 → 왼쪽 순서 (안내 줄 단추로 차례로 볼 때)
+  out.sort((a, b) => a.page - b.page || a.rect.y - b.rect.y || a.rect.x - b.rect.x)
   return out.slice(0, MAX_MARKS)
 }
