@@ -85,6 +85,7 @@ export default function PdfViewer({
   onDelete, // (ids) 선택 상자의 × 단추
   onDuplicate, // (ids) 선택 상자의 복제 단추
   textIndex, // 도면 글자 색인 (글자 복사 도구)
+  tagPulse, // { marks: [{ page, rect }], nonce } 박스 고르기 중 같은 Tag 자리를 잠깐 깜빡임
   onPickItem, // (id) 박스 고르기 중: 누른 항목. 있으면 항목을 누르면 고르고, 빈 곳을 끌면 화면 이동만 함
   backlinks, // Map(항목 id → 여기로 연결한 박스들) 양방향 연결: 그 항목 왼쪽 위에 되돌아가기 단추
   onOpenLink,
@@ -406,6 +407,19 @@ export default function PdfViewer({
     viewAnchorRef.current = anchorAt()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jump, sizes, anchorAt, fitKey, fittedKey])
+
+  // 같은 Tag 깜빡임: 페이지 크기가 잡힌 뒤 보이고 3.2초 뒤 지움
+  const [pulse, setPulse] = useState(null)
+  useEffect(() => {
+    if (!tagPulse || !sizes) {
+      if (!tagPulse) setPulse(null)
+      return
+    }
+    setPulse(tagPulse)
+    const t = setTimeout(() => setPulse(null), 3200)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tagPulse, !!sizes])
 
   useEffect(() => {
     if (!flash) return
@@ -1322,6 +1336,25 @@ export default function PdfViewer({
                       rects={textSel?.page === page ? livePicked?.map((q) => q.rect) : picked?.page === page ? picked.rects : null}
                     />
                   )}
+                  {pulse &&
+                    pulse.marks.map((mk, i) =>
+                      mk.page === page ? (
+                        <rect
+                          key={`tag-${pulse.nonce}-${i}`}
+                          className="tag-pulse"
+                          x={mk.rect.x * zoom - 5}
+                          y={mk.rect.y * zoom - 5}
+                          width={mk.rect.w * zoom + 10}
+                          height={mk.rect.h * zoom + 10}
+                          rx={4}
+                          fill="#fbbf24"
+                          fillOpacity={0.3}
+                          stroke="#f59e0b"
+                          strokeWidth={3}
+                          pointerEvents="none"
+                        />
+                      ) : null,
+                    )}
                   {flash && flash.page === page && flash.peek && (
                     <g key={`peek-${flash.nonce}`} className="search-peek" pointerEvents="none">
                       <MeasurementShape m={{ ...flash.peek, hidden: false }} zoom={zoom} mmPerPt={mmPerPt} unit={unit} />

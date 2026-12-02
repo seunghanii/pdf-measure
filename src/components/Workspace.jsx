@@ -22,6 +22,7 @@ import BoxIcon from './BoxIcon'
 import { DEFAULT_MEMO_COLOR, isLinkOnly, memoPhotoIds, memosAt } from '../lib/memo'
 import { itemLabel, itemRect } from '../lib/activity'
 import { backlinksFor, refreshLinkNames } from '../lib/backlinks'
+import { tagMarks } from '../lib/tagMarks'
 import { linkBoxName } from '../lib/drawingNo'
 import { composeMap, fixLinksAfterPageEdit, orderToMap, pageLogV, pushPageLog, renameMovedLinkBox } from '../lib/pageLinks'
 import { memoFileIds } from '../lib/excel'
@@ -686,6 +687,27 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   }, [boxPickResult])
 
   // 이 도면에서 박스를 고르는 중 (다른 도면, 또는 이 도면의 메모가 이 도면 박스를 고름)
+  // 박스 고르기 중: 이 도면에서 고르는 카드와 같은 Tag (도면 글자·OCR, 같은 Tag 박스) 를 잠깐 강조
+  // 색인이 늦게 준비되어도 고르기 한 번에 한 번만 자동으로, 안내 줄 단추로 다시 볼 수 있음
+  const pickTag = boxPick?.card?.tag ?? ''
+  const pickSelf = boxPick && boxPick.from === doc.id ? boxPick.memoId : null
+  const tagHits = useMemo(() => (pickTag ? tagMarks(pickTag, textIndex, measurements, pickSelf) : null), [pickTag, textIndex, measurements, pickSelf])
+  const [tagPulse, setTagPulse] = useState(null)
+  const tagPulsedRef = useRef(null)
+  const pulseTag = useCallback(() => {
+    if (tagHits?.length) setTagPulse({ marks: tagHits, nonce: Date.now() + Math.random() })
+  }, [tagHits])
+  useEffect(() => {
+    if (!boxPick) {
+      tagPulsedRef.current = null
+      setTagPulse(null)
+      return
+    }
+    if (tagPulsedRef.current === boxPick || !tagHits?.length) return
+    tagPulsedRef.current = boxPick
+    pulseTag()
+  }, [boxPick, tagHits, pulseTag])
+
   const pickItem = useCallback(
     (id) => {
       if (!boxPick) return
@@ -1634,6 +1656,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
             onDuplicate={duplicateItems}
             textIndex={textIndex}
             onPickItem={boxPick ? pickItem : undefined}
+            tagPulse={boxPick ? tagPulse : null}
             backlinks={boxPick ? null : backlinks}
             onOpenLink={onOpenLink}
             linkChoice={boxPick ? null : linkChoice}
@@ -1643,7 +1666,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
           />
           {/* 왼쪽 아래 메모장 단추: 계기 목록 창·아래에 길게 놓인 박스 메모가 그 자리를 덮을 때는 단추만 숨김 */}
           <NotepadFloat store={store} open={!!notepadOpen} setOpen={(v) => setNotepadOpen?.(v)} hideButton={!!instPanel || (!!memoItem && memoDock === 'bottom')} />
-          {boxPick && <BoxPickBar from={boxPick.fromName} same={boxPick.from === doc.id} card={boxPick.card} onCancel={() => onFinishBoxPick({ cancelled: true })} />}
+          {boxPick && <BoxPickBar from={boxPick.fromName} same={boxPick.from === doc.id} card={boxPick.card} tagCount={tagHits?.length ?? 0} onPulse={pulseTag} onCancel={() => onFinishBoxPick({ cancelled: true })} />}
           {instPanel && (
             <Suspense fallback={null}>
               <InstrumentPanel
@@ -1932,7 +1955,8 @@ function PageNavButton({ pageNum, numPages, onClick }) {
 
 // 박스 고르기 안내 (도면 위쪽 가운데). 항목을 누르면 고르고, Esc·취소로 그만둠
 // card: 연결을 고르는 Equipment 카드의 { tag, desc } (있으면 앞에 보임)
-function BoxPickBar({ from, same, card, onCancel }) {
+// tagCount: 이 도면에서 찾은 같은 Tag 수, onPulse: 다시 강조
+function BoxPickBar({ from, same, card, tagCount, onPulse, onCancel }) {
   const hasCard = card && (card.tag || card.desc)
   return (
     <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4">
@@ -1943,6 +1967,11 @@ function BoxPickBar({ from, same, card, onCancel }) {
             {card.tag && <span className="shrink-0 font-semibold tabular-nums">{card.tag}</span>}
             {card.desc && <span className="min-w-0 truncate text-white/85">{card.desc}</span>}
           </span>
+        )}
+        {tagCount > 0 && (
+          <button onClick={onPulse} className="shrink-0 rounded-full bg-amber-400/90 px-2.5 py-0.5 text-xs font-semibold text-ink-900 hover:bg-amber-300" title="이 도면에서 같은 Tag 가 있는 곳을 다시 깜빡이기">
+            같은 Tag {tagCount}곳
+          </button>
         )}
         <span className="min-w-0 truncate">
           연결할 박스를 누르거나 새로 그리세요
