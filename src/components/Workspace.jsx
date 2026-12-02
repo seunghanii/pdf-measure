@@ -693,20 +693,46 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   const pickSelf = boxPick && boxPick.from === doc.id ? boxPick.memoId : null
   const tagHits = useMemo(() => (pickTag ? tagMarks(pickTag, textIndex, measurements, pickSelf) : null), [pickTag, textIndex, measurements, pickSelf])
   const [tagPulse, setTagPulse] = useState(null)
+  const [tagAt, setTagAt] = useState(-1) // 안내 줄 단추로 지금 보고 있는 곳 (-1: 처음 자동으로 모아 보기)
   const tagPulsedRef = useRef(null)
   const pulseTag = useCallback(() => {
     if (tagHits?.length) setTagPulse({ marks: tagHits, nonce: Date.now() + Math.random() })
   }, [tagHits])
+  // 찾은 곳이 화면 가운데 알맞은 크기로 오게 이동 (fit: 상자 전체가 들어오게, 깜빡임은 tagPulse 가 함)
+  // charH: 글자만 있으면 그 글자 높이 (글자가 너무 크게 확대되지 않게)
+  const showTagRect = useCallback((page, rect, marks) => {
+    const charH = marks.every((m) => !m.box) ? Math.min(...marks.map((m) => Math.min(m.rect.w, m.rect.h))) : null
+    setJump({ page, rect, fit: true, charH, noFlash: true, nonce: Date.now() + Math.random() })
+  }, [])
+  // 다음 곳으로 (안내 줄 단추)
+  const nextTag = useCallback(() => {
+    if (!tagHits?.length) return
+    const i = (tagAt + 1) % tagHits.length
+    setTagAt(i)
+    showTagRect(tagHits[i].page, tagHits[i].rect, [tagHits[i]])
+    pulseTag()
+  }, [tagHits, tagAt, showTagRect, pulseTag])
   useEffect(() => {
     if (!boxPick) {
       tagPulsedRef.current = null
       setTagPulse(null)
+      setTagAt(-1)
       return
     }
     if (tagPulsedRef.current === boxPick || !tagHits?.length) return
     tagPulsedRef.current = boxPick
+    // 처음: 열 페이지에 찾은 곳이 있으면 그 쪽, 없으면 처음 찾은 쪽. 그 쪽의 찾은 곳을 모두 담게 이동
+    const want = Number(boxPick.target?.page) || 0
+    const page = tagHits.some((h) => h.page === want) ? want : tagHits[0].page
+    const on = tagHits.filter((h) => h.page === page)
+    const x = Math.min(...on.map((h) => h.rect.x))
+    const y = Math.min(...on.map((h) => h.rect.y))
+    const w = Math.max(...on.map((h) => h.rect.x + h.rect.w)) - x
+    const h = Math.max(...on.map((h) => h.rect.y + h.rect.h)) - y
+    setTagAt(on.length === 1 ? tagHits.indexOf(on[0]) : -1)
+    showTagRect(page, { x, y, w, h }, on)
     pulseTag()
-  }, [boxPick, tagHits, pulseTag])
+  }, [boxPick, tagHits, pulseTag, showTagRect])
 
   const pickItem = useCallback(
     (id) => {
@@ -1666,7 +1692,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
           />
           {/* 왼쪽 아래 메모장 단추: 계기 목록 창·아래에 길게 놓인 박스 메모가 그 자리를 덮을 때는 단추만 숨김 */}
           <NotepadFloat store={store} open={!!notepadOpen} setOpen={(v) => setNotepadOpen?.(v)} hideButton={!!instPanel || (!!memoItem && memoDock === 'bottom')} />
-          {boxPick && <BoxPickBar from={boxPick.fromName} same={boxPick.from === doc.id} card={boxPick.card} tagCount={tagHits?.length ?? 0} onPulse={pulseTag} onCancel={() => onFinishBoxPick({ cancelled: true })} />}
+          {boxPick && <BoxPickBar from={boxPick.fromName} same={boxPick.from === doc.id} card={boxPick.card} tagCount={tagHits?.length ?? 0} tagAt={tagAt} onNextTag={nextTag} onCancel={() => onFinishBoxPick({ cancelled: true })} />}
           {instPanel && (
             <Suspense fallback={null}>
               <InstrumentPanel
@@ -1955,8 +1981,8 @@ function PageNavButton({ pageNum, numPages, onClick }) {
 
 // 박스 고르기 안내 (도면 위쪽 가운데). 항목을 누르면 고르고, Esc·취소로 그만둠
 // card: 연결을 고르는 Equipment 카드의 { tag, desc } (있으면 앞에 보임)
-// tagCount: 이 도면에서 찾은 같은 Tag 수, onPulse: 다시 강조
-function BoxPickBar({ from, same, card, tagCount, onPulse, onCancel }) {
+// tagCount: 이 도면에서 찾은 같은 Tag 수, tagAt: 지금 보는 곳(-1 모아 보기), onNextTag: 다음 곳으로 이동·강조
+function BoxPickBar({ from, same, card, tagCount, tagAt, onNextTag, onCancel }) {
   const hasCard = card && (card.tag || card.desc)
   return (
     <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4">
@@ -1969,8 +1995,8 @@ function BoxPickBar({ from, same, card, tagCount, onPulse, onCancel }) {
           </span>
         )}
         {tagCount > 0 && (
-          <button onClick={onPulse} className="shrink-0 rounded-full bg-amber-400/90 px-2.5 py-0.5 text-xs font-semibold text-ink-900 hover:bg-amber-300" title="이 도면에서 같은 Tag 가 있는 곳을 다시 깜빡이기">
-            같은 Tag {tagCount}곳
+          <button onClick={onNextTag} className="shrink-0 rounded-full bg-amber-400/90 px-2.5 py-0.5 text-xs font-semibold text-ink-900 tabular-nums hover:bg-amber-300" title="같은 Tag 가 있는 다음 곳으로 이동">
+            같은 Tag {tagAt >= 0 ? `${tagAt + 1}/${tagCount}` : `${tagCount}곳`} ›
           </button>
         )}
         <span className="min-w-0 truncate">

@@ -384,8 +384,11 @@ export default function PdfViewer({
     lastJump.current = jump.nonce
     if (jump.rect) {
       const r = jump.rect
-      const readable = Math.min(8, 14 / Math.max(r.h, 0.5), (el.clientWidth * 0.7) / Math.max(r.w, 1))
-      const z = Math.max(MIN_ZOOM, zoom > readable ? zoom : readable)
+      // fit: 상자(여러 곳을 묶은 범위일 수도)가 가로·세로 모두 들어오게, 너무 크게 확대하지는 않음
+      const readable = jump.fit
+        ? Math.min(6, jump.charH ? 24 / Math.max(jump.charH, 0.5) : 6, (el.clientWidth * 0.6) / Math.max(r.w, 1), (el.clientHeight * 0.6) / Math.max(r.h, 1))
+        : Math.min(8, 14 / Math.max(r.h, 0.5), (el.clientWidth * 0.7) / Math.max(r.w, 1))
+      const z = Math.max(MIN_ZOOM, jump.fit ? readable : zoom > readable ? zoom : readable)
       const anchor = {
         page: jump.page - 1,
         pageX: r.x + r.w / 2,
@@ -393,7 +396,7 @@ export default function PdfViewer({
         offsetX: el.clientWidth / 2,
         offsetY: el.clientHeight / 2,
       }
-      setFlash({ page: jump.page, rect: r, nonce: jump.nonce, peek: jump.peek ?? null })
+      if (!jump.noFlash) setFlash({ page: jump.page, rect: r, nonce: jump.nonce, peek: jump.peek ?? null })
       if (Math.abs(z - zoom) > 1e-6) {
         zoomAnchorRef.current = anchor
         onZoom(z)
