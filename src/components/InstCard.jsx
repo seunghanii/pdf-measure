@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { INST_LABELS, INST_STATUSES, DEFAULT_STATUS, doneDates, donePatch, fmtDay, instDone, listDiff, memoLinks, linksPatch, normTag, tagPatch } from '../lib/instrument'
 import { useInstList } from '../lib/instList'
+import { useWin } from '../lib/win'
 import { convertTyped, hasHangul } from '../lib/hangulKeys'
 import { useImageUrl } from '../lib/images'
 import BoxIcon from './BoxIcon'
@@ -23,7 +24,7 @@ export function TagInput({ tag, onTag, placeholder = 'FT-1001' }) {
 
   const putCaret = (el, at) =>
     requestAnimationFrame(() => {
-      if (document.activeElement === el) el.setSelectionRange(at, at)
+      if (el.ownerDocument.activeElement === el) el.setSelectionRange(at, at)
     })
 
   // 조합이 끝난 뒤 새로 친 한글만 영문으로
@@ -526,6 +527,7 @@ function LinkThumb({ id }) {
 // Issue 체크 + 이슈 글 목록. 이슈마다 Clear 체크, 모두 clear 되면 Issue 체크도 꺼짐.
 // 글은 지우지 않고 '이슈 기록'으로 남김 (적은 날·clear 한 날)
 export function IssueFields({ memo, onChange, compact = false }) {
+  const win = useWin() // 새 창으로 띄운 카드 안이면 그 창에 묻기
   const inst = memo.inst
   const on = hasIssue(inst)
   const open = openIssues(inst)
@@ -541,7 +543,7 @@ export function IssueFields({ memo, onChange, compact = false }) {
     setDraft('')
   }
   const toggleFlag = () => {
-    if (on && open.length && !window.confirm(`열린 이슈 ${open.length}개를 모두 Clear 로 표시할까요?\n이슈 글은 기록으로 남아요.`)) return
+    if (on && open.length && !win.confirm(`열린 이슈 ${open.length}개를 모두 Clear 로 표시할까요?\n이슈 글은 기록으로 남아요.`)) return
     set(setIssueFlag(inst, !on))
   }
 
