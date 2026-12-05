@@ -1,11 +1,19 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { displayName, fileBase } from '../lib/library'
+import { useDragReorder } from '../lib/useDragReorder'
 
 // 열린 도면 탭. 맨 왼쪽 집 아이콘은 홈(최근 파일 목록)입니다. 별명이 있으면 별명을 보여 줌
 // 맨 오른쪽 + 는 홈으로 가지 않고 도면 고르기 창(OpenDocPicker)을 띄움
 // 탭 이름을 더블 클릭하면 홈의 연필 버튼처럼 별명을 바꿀 수 있음 (비우면 원래 파일 이름)
-export default function TabBar({ docs, library, activeId, onSelect, onClose, onHome, onAdd, onSetAlias }) {
+// 탭을 끌면 순서를 바꿈 (마우스는 끌기, 터치는 꾹 눌렀다 끌기)
+export default function TabBar({ docs, library, activeId, onSelect, onClose, onHome, onAdd, onSetAlias, onReorder }) {
   const [editingId, setEditingId] = useState(null)
+  const navRef = useRef(null)
+  const reorder = useDragReorder(
+    docs.map((d) => d.id),
+    (ids) => onReorder?.(ids),
+    { axis: 'x', scrollRef: navRef },
+  )
   if (docs.length === 0) return null
 
   const finishAlias = (d, value) => {
@@ -17,7 +25,7 @@ export default function TabBar({ docs, library, activeId, onSelect, onClose, onH
   }
 
   return (
-    <nav className="flex items-end gap-0.5 overflow-x-auto border-b border-ink-200 bg-ink-100 px-2 pt-1.5" aria-label="열린 도면">
+    <nav ref={navRef} className="flex items-end gap-0.5 overflow-x-auto border-b border-ink-200 bg-ink-100 px-2 pt-1.5" aria-label="열린 도면">
       <button
         onClick={onHome}
         title="홈"
@@ -35,9 +43,12 @@ export default function TabBar({ docs, library, activeId, onSelect, onClose, onH
         const active = d.id === activeId
         const editing = d.id === editingId
         const shown = displayName(library, d.id, d.name)
+        const mark = reorder.markOf(d.id)
+        const dragging = reorder.drag?.key === d.id
         return (
           <div
             key={d.id}
+            {...(onReorder && !editing ? reorder.itemProps(d.id) : {})}
             role="tab"
             aria-selected={active}
             onClick={() => onSelect(d.id)}
@@ -46,13 +57,19 @@ export default function TabBar({ docs, library, activeId, onSelect, onClose, onH
               if (!onSetAlias || e.target.closest('button, input')) return
               setEditingId(d.id)
             }}
-            title={editing ? undefined : `${d.name}\n더블 클릭하면 이름 바꾸기`}
+            title={editing ? undefined : `${d.name}\n더블 클릭하면 이름 바꾸기 · 끌어서 순서 바꾸기`}
             className={`group relative -mb-px flex h-9 max-w-56 shrink-0 cursor-pointer items-center gap-2 rounded-t-lg border border-b-0 pr-1.5 pl-3 text-sm ${
               active
                 ? 'border-ink-200 bg-surface font-medium text-ink-900 before:absolute before:inset-x-3 before:top-0 before:h-0.5 before:rounded-b before:bg-brand-600'
                 : 'border-transparent text-ink-500 transition-colors hover:bg-surface/60 hover:text-ink-800'
-            }`}
+            } ${dragging ? 'opacity-50' : ''}`}
           >
+            {mark && (
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-y-1 z-10 w-[3px] rounded-full bg-brand-600 ${mark === 'before' ? '-left-[2px]' : '-right-[3px]'}`}
+              />
+            )}
             <svg viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 ${active ? 'text-brand-600' : 'text-ink-400'}`} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
               <path d="M6 2h9l5 5v15H6z" />
               <path d="M15 2v5h5" />
@@ -89,6 +106,7 @@ export default function TabBar({ docs, library, activeId, onSelect, onClose, onH
               <span className="truncate select-none">{shown}</span>
             )}
             <button
+              data-no-reorder
               onClick={(e) => {
                 e.stopPropagation()
                 onClose(d.id)

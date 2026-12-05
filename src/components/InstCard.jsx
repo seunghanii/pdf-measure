@@ -3,6 +3,7 @@ import { INST_LABELS, INST_STATUSES, DEFAULT_STATUS, doneDates, donePatch, fmtDa
 import { useInstList } from '../lib/instList'
 import { convertTyped, hasHangul } from '../lib/hangulKeys'
 import { useImageUrl } from '../lib/images'
+import { useDragReorder } from '../lib/useDragReorder'
 import BoxIcon from './BoxIcon'
 import CopyButton from './CopyButton'
 import { addIssue, clearIssue, clearedIssues, editIssue, fmtIssueDay, hasIssue, openIssues, setIssueFlag } from '../lib/issues'
@@ -432,15 +433,52 @@ export function StatusPicker({ done, onChange, className = '' }) {
 // 관련 문서 (Hook-up, 데이터시트 …) 여러 개. 누르면 그 페이지 미리보기가 뜨고, 거기서 파일 열기
 // onPick(index): 고르기 창 열기 (index 없으면 새로 추가)
 // compact: 메모장을 아래에 길게 놓았을 때, 연결을 가로로 이어 붙여 줄 수를 줄임
+// 2개 이상이면 끌어서 순서 바꾸기 (왼쪽 ⋮⋮ 손잡이: 터치도 바로, 마우스는 줄 어디든 끌기)
 export function RelatedDocs({ memo, library, onChange, onOpen, onPick, compact = false }) {
   const links = memoLinks(memo)
   const remove = (i) => onChange(linksPatch(links.filter((_, k) => k !== i)))
+  const keys = links.map((_, i) => String(i))
+  const reorder = useDragReorder(keys, (order) => onChange(linksPatch(order.map((k) => links[Number(k)]))), { axis: compact ? 'x' : 'y' })
+  const canMove = links.length > 1
   return (
     <div className={`border-b border-ink-100 px-3 py-1.5 text-xs ${compact ? 'flex flex-wrap items-center gap-x-3 gap-y-1' : ''}`}>
       {links.length > 0 && (
         <ul className={compact ? 'contents' : 'mb-1 flex flex-col gap-1'}>
-          {links.map((l, i) => (
-            <li key={`${l.photo ?? l.id}-${i}`} className={`group flex items-center gap-1.5 ${compact ? 'max-w-full min-w-0 sm:max-w-[28rem]' : ''}`}>
+          {links.map((l, i) => {
+            const mark = reorder.markOf(String(i))
+            return (
+            <li
+              key={`${l.photo ?? l.id}-${i}`}
+              {...(canMove ? reorder.itemProps(String(i)) : {})}
+              className={`group relative flex items-center gap-1.5 ${compact ? 'max-w-full min-w-0 sm:max-w-[28rem]' : ''} ${reorder.drag?.key === String(i) ? 'opacity-50' : ''}`}
+            >
+              {mark && (
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute z-10 rounded-full bg-brand-600 ${
+                    compact
+                      ? `inset-y-0 w-[3px] ${mark === 'before' ? '-left-[7px]' : '-right-[7px]'}`
+                      : `inset-x-0 h-[3px] ${mark === 'before' ? '-top-[3px]' : '-bottom-[3px]'}`
+                  }`}
+                />
+              )}
+              {canMove && (
+                <span
+                  {...reorder.handleProps(String(i))}
+                  className="flex h-6 w-3.5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-ink-300 hover:bg-ink-100 hover:text-ink-600 pointer-coarse:w-5"
+                  title="끌어서 순서 바꾸기"
+                  aria-hidden="true"
+                >
+                  <svg viewBox="0 0 8 14" className="h-3.5 w-2" fill="currentColor">
+                    <circle cx="2" cy="2" r="1.2" />
+                    <circle cx="6" cy="2" r="1.2" />
+                    <circle cx="2" cy="7" r="1.2" />
+                    <circle cx="6" cy="7" r="1.2" />
+                    <circle cx="2" cy="12" r="1.2" />
+                    <circle cx="6" cy="12" r="1.2" />
+                  </svg>
+                </span>
+              )}
               {l.photo ? (
                 <button
                   onClick={() => onOpen(l)}
@@ -492,7 +530,8 @@ export function RelatedDocs({ memo, library, onChange, onOpen, onPick, compact =
                 </svg>
               </button>
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
       <button onClick={() => onPick()} className="flex items-center gap-1 py-0.5 text-ink-500 hover:text-ink-800" title="Hook-up, 데이터시트 같은 관련 도면이나 사진 연결">
