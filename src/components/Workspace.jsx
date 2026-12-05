@@ -41,9 +41,11 @@ import { isPageSyncPending, pageSyncFailed, subscribePageSync } from '../lib/pag
 import { readTagInBox } from '../lib/tagRead'
 import { SYNC_DELAY, applyFields, applyGroup, fetchSource, fieldsJson, groupMates, isSynced, lastJson, markSent, pushGroup, registerDoc, rememberMember, syncFields, unlinkPatch } from '../lib/cardSync'
 import { makeThumb } from '../lib/thumbs'
+import { openCardWindow } from '../lib/win'
 
 // 메모장은 마크다운 읽는 도구까지 필요할 때만 불러옴
 const MemoPanel = lazy(() => import('./MemoPanel'))
+const CardWindow = lazy(() => import('./CardWindow'))
 const InstrumentPanel = lazy(() => import('./InstrumentPanel'))
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
@@ -114,6 +116,10 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   const [memoOpen, setMemoOpen] = useState(null) // 열린 메모장 { id, others: 같은 자리에 겹친 메모 id 들 }
   // 띄워 둔 카드들 [{ id, x, y }] (뒤쪽이 앞에 보임). 이 탭이 열린 동안만
   const [floats, setFloats] = useState([])
+  // 새 창으로 띄운 카드들 [{ id, win }] (lib/../CardWindow.jsx). 이 탭이 열린 동안만, 다른 탭을 봐도 그대로
+  const [popouts, setPopouts] = useState([])
+  const popoutsRef = useRef(popouts)
+  popoutsRef.current = popouts
   const [linkPicking, setLinkPicking] = useState(null) // 도면 연결 고르는 중인 메모 { id, fresh: 방금 그린 범위, index: 바꿀 연결 (없으면 추가) }
   const memoDock = useMemoDock()
   const [instPanel, setInstPanel] = useState(null) // 계기 목록 창: 'list' | 'find' (태그 찾기)
@@ -638,9 +644,15 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   }, [memoOpen?.id])
 
   const memoItem = memoOpen && measurements.find((m) => m.id === memoOpen.id && m.type === 'memo' && !m.hidden)
-  // 이미 띄워 둔 카드를 다시 열면 새로 열지 않고 그 카드를 맨 앞으로
+  // 이미 띄워 둔 카드를 다시 열면 새로 열지 않고 그 카드를 맨 앞으로 (새 창이면 그 창을 앞으로)
   useEffect(() => {
     const id = memoOpen?.id
+    const pop = id && popouts.find((p) => p.id === id)
+    if (pop) {
+      pop.win.focus()
+      setMemoOpen(null)
+      return
+    }
     if (!id || !floats.some((f) => f.id === id)) return
     setFloats((fs) => [...fs.filter((f) => f.id !== id), fs.find((f) => f.id === id)])
     setMemoOpen(null)
@@ -665,6 +677,39 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
     })
     setMemoOpen(null)
   }
+  // 카드를 새 창으로: 누른 그 순간에 창을 열어야 팝업 차단에 안 걸림. 이미 열려 있으면 그 창을 앞으로
+  const popoutMemo = (id, rect) => {
+    const had = popoutsRef.current.find((p) => p.id === id && !p.win.closed)
+    if (had) {
+      had.win.focus()
+      return
+    }
+    const win = openCardWindow(id, rect)
+    if (!win) {
+      setNotice('브라우저가 새 창을 막았어요. 주소창의 팝업 차단 표시를 눌러 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.')
+      return
+    }
+    setPopouts((ps) => [...ps.filter((p) => p.id !== id), { id, win }])
+    setFloats((fs) => fs.filter((f) => f.id !== id))
+    setMemoOpen((cur) => (cur?.id === id ? null : cur))
+  }
+  const closePopout = (id) => {
+    const p = popoutsRef.current.find((x) => x.id === id)
+    if (p && !p.win.closed) p.win.close()
+    setPopouts((ps) => ps.filter((x) => x.id !== id))
+  }
+  // 새 창 카드가 지워졌거나(되돌리기 등) 숨겨지면 그 창도 닫음
+  useEffect(() => {
+    for (const p of popouts) if (!measurements.some((m) => m.id === p.id && m.type === 'memo' && !m.hidden)) closePopout(p.id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [measurements, popouts])
+  // 도면 탭을 닫으면 그 도면의 새 창 카드도 닫음
+  useEffect(
+    () => () => {
+      for (const p of popoutsRef.current) if (!p.win.closed) p.win.close()
+    },
+    [],
+  )
   const linkItem = linkPicking && measurements.find((m) => m.id === linkPicking.id)
 
   // ---------- 박스 고르기 (도면 연결이 다른 박스를 가리키게) ----------
@@ -1341,7 +1386,60 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
     return () => clearTimeout(t)
   }, [doc.id, pdfDoc])
 
-  if (!active) return null
+  // 새 창 카드: 이 도면 탭을 안 보고 있어도(다른 탭·홈) 창은 그대로 두고 계속 고칠 수 있게 여기서 그림
+  const popoutJsx = popouts.map(({ id, win }) => {
+    const m = measurements.find((x) => x.id === id && x.type === 'memo' && !x.hidden)
+    if (!m) return null
+    return (
+      <Suspense key={`popout-${id}`} fallback={null}>
+        <CardWindow win={win} title={m.inst?.tag?.trim() || m.name} onClosed={() => setPopouts((ps) => ps.filter((x) => x.id !== id))}>
+          <MemoPanel
+            memo={m}
+            others={[]}
+            popout
+            onPopin={() => {
+              closePopout(id)
+              window.focus()
+              setMemoOpen({ id, others: [] })
+            }}
+            onChange={(patch) => editMemo(id, patch)}
+            onClose={() => closePopout(id)}
+            onDelete={() => {
+              closePopout(id)
+              deleteItems([id])
+            }}
+            onOpenLink={(l) => {
+              window.focus()
+              onOpenLink?.(l)
+            }}
+            backlinks={backlinks.get(id)}
+            onPickLink={(index) => {
+              window.focus()
+              setLinkPicking({ id, index })
+            }}
+            store={store}
+            library={library}
+            docId={doc.id}
+            onNotice={setNotice}
+            kinds={instKinds}
+            onAddKind={onAddKind}
+            tagReading={tagReading.has(id)}
+            onReadTag={(force) => readTag(id, force)}
+            syncMates={syncMatesOf(m)}
+            onImportCard={(src) => importCard(id, src)}
+            onUnlinkCard={() => unlinkCard(id)}
+            otherDocs={otherDocs}
+            allItems={measurements}
+            docName={fileName}
+          />
+        </CardWindow>
+      </Suspense>
+    )
+  })
+
+  // 탭을 바꿔도 새 창 카드가 다시 그려지지 않게 늘 같은 자리(맨 앞)에 둠
+  const popoutTree = <ImageSource.Provider value={imageSource}>{popoutJsx}</ImageSource.Provider>
+  if (!active) return <>{popoutTree}</>
 
   // ---------- 개정판으로 바꾸기 ----------
   // 처음 바꿀 때는 지금 PDF 를 "처음 판" 으로 (크기는 도면 id "이름|크기" 에서)
@@ -1562,6 +1660,8 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
       : null
 
   return (
+    <>
+    {popoutTree}
     <ImageSource.Provider value={imageSource}>
       <input
         ref={imageInputRef}
@@ -1725,6 +1825,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
                 others={[]}
                 float={f}
                 onMove={(pos) => setFloats((fs) => fs.map((x) => (x.id === m.id ? { ...x, ...pos } : x)))}
+                onPopout={(rect) => popoutMemo(m.id, rect)}
                 onFront={() => setFloats((fs) => (fs[fs.length - 1]?.id === m.id ? fs : [...fs.filter((x) => x.id !== m.id), f]))}
                 onChange={(patch) => editMemo(m.id, patch)}
                 onClose={() => setFloats((fs) => fs.filter((x) => x.id !== m.id))}
@@ -1758,6 +1859,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
                 key={memoItem.id}
                 memo={memoItem}
                 onPin={(rect, parentRect) => pinMemo(memoItem.id, rect, parentRect)}
+                onPopout={(rect) => popoutMemo(memoItem.id, rect)}
                 others={memoOpen.others.map((id) => measurements.find((m) => m.id === id)).filter((m) => m && !m.hidden)}
                 onSwitch={(id) => setMemoOpen((cur) => ({ ...cur, id }))}
                 onChange={(patch) => editMemo(memoItem.id, patch)}
@@ -1935,6 +2037,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
         />
       )}
     </ImageSource.Provider>
+    </>
   )
 }
 
