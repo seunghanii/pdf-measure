@@ -803,7 +803,14 @@ function Session({ store, user, onLogout, onChangePassword }) {
       <TabBar docs={docs} library={library} activeId={activeId} onSelect={setActiveId} onClose={closeTab} onHome={() => setActiveId(null)} onAdd={() => {
         setPickerOpen(true)
         refreshRecent()
-      }} onSetAlias={(id, alias) => updateLibrary((lib) => setAlias(lib, id, alias))} />
+      }} onSetAlias={(id, alias) => updateLibrary((lib) => setAlias(lib, id, alias))} onReorder={(ids) =>
+        setDocs((prev) => {
+          const at = new Map(prev.map((d) => [d.id, d]))
+          const next = ids.map((id) => at.get(id)).filter(Boolean)
+          // 끄는 사이 열리거나 닫힌 탭이 있으면 그대로 둠
+          return next.length === prev.length ? next : prev
+        })
+      } />
 
       {/* PDF 열기 (홈 툴바 단추, 찾기·명령 창) */}
       <input
@@ -873,7 +880,8 @@ function Session({ store, user, onLogout, onChangePassword }) {
         </div>
       )}
 
-      {docs.map((doc) => (
+      {/* 탭 순서를 바꿔도 화면 칸은 옮기지 않음 (DOM 이 옮겨지면 보던 스크롤 자리가 사라짐) */}
+      {[...docs].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((doc) => (
         <Suspense key={`${doc.id}:${doc.rev ?? 0}`} fallback={doc.id === activeId ? <WorkspaceLoading /> : null}>
         <Workspace
           doc={doc}
