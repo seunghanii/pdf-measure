@@ -242,7 +242,18 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
   // 찾기용 글(_q)은 줄마다 한 번만 다듬어 둠 (글자 칠 때마다 다시 하지 않게)
   const withKey = (r) => ({ ...r, _q: equipSearchKey(r, ...r.docs.map((d) => `${d.role} ${d.name}`)) })
   const here = useMemo(() => instRows(measurements).map((r) => withKey({ ...r, docId, docName })), [measurements, docId, docName])
-  const otherRows = useMemo(() => (others ?? []).map(withKey), [others])
+  // 모든 도면: 같은 Tag. No 카드가 다른 도면에도 있으면 한 번만 (이 도면 카드가 먼저, 계기 하나로 셈)
+  const otherRows = useMemo(() => {
+    const seen = new Set(here.map((r) => tagKey(r.tag)).filter(Boolean))
+    const out = []
+    for (const r of others ?? []) {
+      const k = tagKey(r.tag)
+      if (k && seen.has(k)) continue
+      if (k) seen.add(k)
+      out.push(withKey(r))
+    }
+    return out
+  }, [others, here])
   const all = useMemo(() => (scope === 'all' ? [...here, ...otherRows] : here).sort(compareTags), [scope, here, otherRows])
 
   const filter = useEquipFilter(all)

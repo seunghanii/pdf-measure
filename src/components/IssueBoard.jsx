@@ -26,9 +26,14 @@ function saveHidden(v) {
 // [{ doc, row, last }] 가장 최근 이슈 순
 function issueRows(list) {
   const out = []
+  const seen = new Set() // 연결된 카드(같은 묶음 sync)는 이슈도 같아서 한 번만
   for (const doc of list ?? []) {
     for (const row of doc.summary?.inst ?? []) {
       if (!row.issue) continue
+      if (row.sync) {
+        if (seen.has(row.sync)) continue
+        seen.add(row.sync)
+      }
       const iss = Array.isArray(row.iss) ? row.iss : []
       out.push({ doc, row, iss, last: Math.max(0, ...iss.map((x) => x.at ?? 0)) })
     }
