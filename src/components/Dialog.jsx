@@ -4,6 +4,7 @@
 // - 열릴 때 창 안에 포커스가 없으면 창에 포커스 (키보드 바로 쓰게)
 // as="form" 이면 창이 <form> (onSubmit 등은 panelProps 로)
 import { useEffect, useRef } from 'react'
+import { useWin } from '../lib/win'
 
 const stack = [] // 열린 창 (나중에 연 것이 뒤)
 
@@ -29,6 +30,7 @@ export default function Dialog({
 }) {
   const panelRef = useRef(null)
   const latest = useRef(null)
+  const win = useWin() // 새 창으로 띄운 카드 안의 창이면 그 창의 키를 받음
   useEffect(() => {
     latest.current = { onClose, onEscape, canClose }
   })
@@ -37,7 +39,7 @@ export default function Dialog({
     const me = {}
     stack.push(me)
     const el = panelRef.current
-    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
+    if (el && !el.contains(win.document.activeElement)) el.focus({ preventScroll: true })
     const onKey = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented || stack[stack.length - 1] !== me) return
       const { onClose: close, onEscape: esc, canClose: ok } = latest.current
@@ -45,11 +47,12 @@ export default function Dialog({
       e.preventDefault()
       ;(esc ?? close)?.()
     }
-    window.addEventListener('keydown', onKey)
+    win.addEventListener('keydown', onKey)
     return () => {
-      window.removeEventListener('keydown', onKey)
+      win.removeEventListener('keydown', onKey)
       stack.splice(stack.indexOf(me), 1)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return (

@@ -46,7 +46,8 @@ function loadBottomH() {
 // backlinks: 다른 박스가 이 메모로 연결해 둔 것들 (양방향 연결, lib/backlinks.js)
 // 띄워 두기: onPin 이 있으면 머리줄에 '띄워 두기' 단추 (이 카드를 도면 위에 남겨 두고 다른 카드를 또 열 수 있음).
 // float {x, y} 가 있으면 띄워 둔 카드: 그 자리(부모 기준 px)에 떠 있고 머리줄을 끌어 옮김(onMove), 누르면 맨 앞으로(onFront)
-export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, onDelete, onOpenLink, onPickLink, store, library, docId, onNotice, kinds, onAddKind, backlinks, tagReading, onReadTag, onPin, float, onMove, onFront, syncMates, onImportCard, onUnlinkCard, otherDocs, allItems, docName }) {
+// 새 창: onPopout(rect) 가 있으면 머리줄에 '새 창으로' 단추. popout 이면 새 창 안의 카드 (창 가득, onPopin 으로 도면 창에 되돌리기)
+export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, onDelete, onOpenLink, onPickLink, store, library, docId, onNotice, kinds, onAddKind, backlinks, tagReading, onReadTag, onPin, float, onMove, onFront, onPopout, popout, onPopin, syncMates, onImportCard, onUnlinkCard, otherDocs, allItems, docName }) {
   // 예전(사진을 아래 칸에 모아 둔) 메모는 처음 열 때 사진을 글 끝으로 옮김
   const [migrated] = useState(() => migrateMemo(memo))
   const [initialText, setInitialText] = useState(() => migrated?.text ?? memo.text ?? '')
@@ -62,7 +63,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
   const [size, setSize] = useState(loadSize) // { w, h } px, 없으면 기본 크기
   const [bottomH, setBottomH] = useState(loadBottomH) // 아래 자리 높이 px, 없으면 기본
   const dock = useMemoDock() // 'right' | 'bottom' (모든 메모 공통)
-  const bottom = dock === 'bottom' && !float
+  const bottom = dock === 'bottom' && !float && !popout
   const panelRef = useRef(null)
   const editorRef = useRef(null)
   const editorApi = useRef(null)
@@ -318,7 +319,9 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
     <div
       ref={panelRef}
       style={
-        float
+        popout
+          ? undefined
+          : float
           ? { left: float.x, top: float.y, width: size?.w, height: size?.h, maxHeight: `calc(100% - ${float.y + 12}px)` }
           : bottom
             ? { height: bottomH ?? undefined }
@@ -326,16 +329,18 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
               ? { width: size.w, height: size.h }
               : undefined
       }
-      className={`absolute z-20 flex min-w-0 flex-col overflow-hidden rounded-xl border border-ink-200 bg-surface shadow-xl ${
-        float
+      className={`flex min-w-0 flex-col overflow-hidden bg-surface ${
+        popout
+          ? 'relative h-full w-full'
+          : `absolute z-20 rounded-xl border border-ink-200 shadow-xl ${float
           ? `max-w-[calc(100%-1.5rem)] ${size ? '' : 'w-[400px]'}`
           : bottom
             ? `right-3 bottom-3 left-3 max-h-[calc(100%-1.5rem)] ${bottomH ? '' : 'h-[38%] min-h-[200px]'}`
-            : `top-14 right-3 max-h-[calc(100%-4.25rem)] max-w-[calc(100%-1.5rem)] ${size ? '' : 'w-[400px]'}`
+            : `top-14 right-3 max-h-[calc(100%-4.25rem)] max-w-[calc(100%-1.5rem)] ${size ? '' : 'w-[400px]'}`}`
       }`}
       onPointerDownCapture={float ? onFront : undefined}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' && !popout) {
           e.stopPropagation()
           onClose()
         }
@@ -386,6 +391,36 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
           </svg>
           {memo.inst ? '' : 'Equipment'}
         </button>
+        {onPopout && (
+          <button
+            onClick={() => {
+              flush()
+              onPopout(panelRef.current?.getBoundingClientRect())
+            }}
+            className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+            title="새 창으로 띄우기: 이 카드를 브라우저 새 창으로 열어 도면 옆에 두고 봐요 (내용은 바로 같아져요)"
+            aria-label="새 창으로 띄우기"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" />
+            </svg>
+          </button>
+        )}
+        {popout && onPopin && (
+          <button
+            onClick={() => {
+              flush()
+              onPopin()
+            }}
+            className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-ink-500 hover:bg-ink-100 hover:text-ink-700"
+            title="도면 창으로 되돌리기: 이 창을 닫고 카드를 원래 창에서 열어요"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M10 14L4 20M4 14v6h6M14 4h5a1 1 0 011 1v14a1 1 0 01-1 1h-5" />
+            </svg>
+            도면 창으로
+          </button>
+        )}
         {onPin && (
           <button
             onClick={() => {
@@ -401,7 +436,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
             </svg>
           </button>
         )}
-        {!float && (
+        {!float && !popout && (
         <button
           onClick={() => setMemoDock(bottom ? 'right' : 'bottom')}
           className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
@@ -423,7 +458,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
           )}
         </button>
         )}
-        <button onClick={onClose} className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700" title="닫기 (Esc)">
+        <button onClick={onClose} className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700" title={popout ? '창 닫기' : '닫기 (Esc)'}>
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
@@ -592,7 +627,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
 
       {/* 크기 조절 손잡이. 오른쪽: 왼쪽 변, 아래 변, 왼쪽 아래 모서리 / 아래: 위 변
           아이패드 등 터치: 손가락으로 잡기 쉽게 넓히고(pointer-coarse), 끄는 동안 화면이 스크롤되지 않게(touch-none) */}
-      {bottom ? (
+      {popout ? null : bottom ? (
         <div
           onPointerDown={startResizeBottom}
           className="absolute top-0 right-0 left-0 z-10 flex h-2 cursor-ns-resize touch-none justify-center pointer-coarse:h-5"

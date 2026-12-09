@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useWin } from '../lib/win'
 import { colName } from '../lib/excel'
 import { borderCss, fontStyle, xfLook } from '../lib/xlsx'
 
@@ -32,6 +33,7 @@ const BLANK = '(빈 셀)'
 // rowOk(r): 필터 범위 안 줄 중 보여 줄 줄 (예: 이 계기 Tag. No 가 든 줄)
 const NO_FILTERS = []
 function SheetTable({ sheet, range, colWidths, onColWidth, filters: filtersProp, picks: picksProp, onPicks, rowOk }) {
+  const win = useWin() // 새 창으로 띄운 카드 안이면 그 창
   const [zoom, setZoom] = useState(100)
   const filters = filtersProp ?? sheet.filters ?? NO_FILTERS
   // 필터 고른 값 (다른 시트로 바뀌면 그 파일 상태로 다시)
@@ -88,15 +90,15 @@ function SheetTable({ sheet, range, colWidths, onColWidth, filters: filtersProp,
       setLive({ c, w })
     }
     const up = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
+      win.removeEventListener('pointermove', move)
+      win.removeEventListener('pointerup', up)
+      win.removeEventListener('pointercancel', up)
       setLive(null)
       if (w !== w0) onColWidth?.(c, w)
     }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
+    win.addEventListener('pointermove', move)
+    win.addEventListener('pointerup', up)
+    win.addEventListener('pointercancel', up)
   }
   // 아래 손잡이 끌기 → 보이는 영역 높이 (모든 첨부 공통으로 기억)
   const startHeight = (e) => {
@@ -109,18 +111,18 @@ function SheetTable({ sheet, range, colWidths, onColWidth, filters: filtersProp,
       setHeight(h)
     }
     const up = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
+      win.removeEventListener('pointermove', move)
+      win.removeEventListener('pointerup', up)
+      win.removeEventListener('pointercancel', up)
       try {
         localStorage.setItem(HEIGHT_KEY, String(h))
       } catch {
         /* 저장 못 해도 지금 화면은 그대로 */
       }
     }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
+    win.addEventListener('pointermove', move)
+    win.addEventListener('pointerup', up)
+    win.addEventListener('pointercancel', up)
   }
 
   const activeCount = Object.values(picks).filter(Boolean).length
@@ -130,13 +132,13 @@ function SheetTable({ sheet, range, colWidths, onColWidth, filters: filtersProp,
     if (menu && menu.fi === fi && menu.c === c) return setMenu(null)
     // 화면 기준 자리 (메모장·카드가 넘치는 부분을 잘라도 목록은 다 보이게 body 에 띄움)
     const b = e.currentTarget.getBoundingClientRect()
-    const below = window.innerHeight - b.bottom
+    const below = win.innerHeight - b.bottom
     setMenu({
       fi,
       c,
-      x: Math.max(8, Math.min(b.right - 232, window.innerWidth - 240)),
+      x: Math.max(8, Math.min(b.right - 232, win.innerWidth - 240)),
       y: below > 320 ? b.bottom + 2 : null,
-      bottom: below > 320 ? null : window.innerHeight - b.top + 2,
+      bottom: below > 320 ? null : win.innerHeight - b.top + 2,
     })
   }
 
@@ -283,6 +285,7 @@ const FunnelIcon = () => (
 
 // 엑셀 필터 목록: 값 찾기, (모두 선택), 값마다 체크, 확인·취소
 function FilterMenu({ sheet, f, c, pos, picked, rowOk, onApply, onClose }) {
+  const win = useWin()
   const ref = useRef(null)
   const [q, setQ] = useState('')
   // 필터 범위의 이 열 값들 (같은 값은 하나로, 개수와 함께)
@@ -305,13 +308,13 @@ function FilterMenu({ sheet, f, c, pos, picked, rowOk, onApply, onClose }) {
       if (!ref.current?.contains(e.target)) onClose()
     }
     const key = (e) => e.key === 'Escape' && onClose()
-    window.addEventListener('pointerdown', down, true)
-    window.addEventListener('keydown', key)
+    win.addEventListener('pointerdown', down, true)
+    win.addEventListener('keydown', key)
     return () => {
-      window.removeEventListener('pointerdown', down, true)
-      window.removeEventListener('keydown', key)
+      win.removeEventListener('pointerdown', down, true)
+      win.removeEventListener('keydown', key)
     }
-  }, [onClose])
+  }, [win, onClose])
 
   const toggle = (v) =>
     setChecked((s) => {
@@ -380,7 +383,7 @@ function FilterMenu({ sheet, f, c, pos, picked, rowOk, onApply, onClose }) {
         </button>
       </div>
     </div>,
-    document.body,
+    win.document.body,
   )
 }
 

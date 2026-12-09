@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { clipPictureCandidates, clipPictureUrls, fetchPictures, readClipboardPictures } from '../lib/clipPicture'
+import { docOf, winOf } from '../lib/win'
 import { htmlToMarkdown, inlineHtml, isSheetHtml, markdownToHtml, photoHtml, rowsToMarkdown, tableRows, tsvRows, xlsFromPaste, xlsTableHtml } from '../lib/memoMarkdown'
 
 // 메모 글 상자. 쓰는 그 자리에서 마크다운이 바로 적용됩니다 (예: "# " 를 치면 그 줄이 제목으로).
@@ -15,7 +16,6 @@ const MEMO_HELP = [
   ['엑셀 표 복사 → 붙여넣기 = 표', '표 안에서 Tab = 다음 칸'],
 ]
 
-const exec = (cmd, value) => document.execCommand(cmd, false, value)
 const HISTORY_MAX = 100
 const TYPING_GROUP_MS = 1200 // 이 안에 이어 친 글자는 되돌리기 한 번으로
 
@@ -42,7 +42,7 @@ const cellAt = (editor, node) => {
 
 // 줄 처음부터 커서까지
 function rangeFromStart(line, sel) {
-  const r = document.createRange()
+  const r = docOf(line).createRange()
   r.setStart(line, 0)
   r.setEnd(sel.focusNode, sel.focusOffset)
   return r
@@ -50,8 +50,8 @@ function rangeFromStart(line, sel) {
 const textBefore = (line, sel) => rangeFromStart(line, sel).toString().replace(/\u00a0/g, ' ')
 
 function caretInto(el, atEnd = false) {
-  const sel = window.getSelection()
-  const r = document.createRange()
+  const sel = winOf(el).getSelection()
+  const r = docOf(el).createRange()
   r.selectNodeContents(el)
   r.collapse(!atEnd)
   sel.removeAllRanges()
@@ -210,13 +210,17 @@ function xlsEdgeCell(editor, e) {
 // onPasteFail(types): 붙여넣은 것에서 글도 그림도 못 찾았을 때 (types: 클립보드에 있던 형식)
 // placeholder: 비었을 때 보이는 안내 글 (없으면 메모 안내), label: 읽어 주는 이름
 export default function MemoEditor({ initial, editorRef, apiRef, onEdit, onPasteFiles, onPasteFail, loadPhoto, onOpenPhoto, autoFocus, placeholder, label = '메모 내용' }) {
+  // 카드를 새 창으로 띄우면 글 상자가 그 창에 있음: 선택 영역·편집 명령은 그 창 것으로
+  const D = () => docOf(editorRef.current)
+  const W = () => winOf(editorRef.current)
+  const exec = (cmd, value) => D().execCommand(cmd, false, value)
   const [empty, setEmpty] = useState(!String(initial ?? '').trim())
   const [inTable, setInTable] = useState(false)
   const history = useRef({ undo: [], redo: [], typingAt: 0 })
 
   const snapshot = () => {
     const el = editorRef.current
-    const sel = window.getSelection()
+    const sel = W().getSelection()
     const path = sel.focusNode && el.contains(sel.focusNode) ? pathOf(el, sel.focusNode) : null
     return { html: el.innerHTML, caret: path && { path, offset: sel.focusOffset } }
   }
@@ -250,10 +254,10 @@ export default function MemoEditor({ initial, editorRef, apiRef, onEdit, onPaste
     hydrate()
     const n = s.caret && nodeAtPath(el, s.caret.path)
     if (n) {
-      const r = document.createRange()
+      const r = D().createRange()
       r.setStart(n, Math.min(s.caret.offset, n.nodeType === 3 ? n.length : n.childNodes.length))
       r.collapse(true)
-      const sel = window.getSelection()
+      const sel = W().getSelection()
       sel.removeAllRanges()
       sel.addRange(r)
     } else caretInto(el, true)
@@ -276,7 +280,7 @@ export default function MemoEditor({ initial, editorRef, apiRef, onEdit, onPaste
     hydrate()
     apiRef.current = {
       insertPhotos: (ids) => {
-        const sel = window.getSelection()
+        const sel = W().getSelection()
         if (!sel.focusNode || !el.contains(sel.focusNode)) caretInto(el, true)
         record()
         insertBlocks(ids.map(photoHtml).join(''))
@@ -316,14 +320,15 @@ export default function MemoEditor({ initial, editorRef, apiRef, onEdit, onPaste
   useEffect(() => {
     const onSel = () => {
       const el = editorRef.current
-      const sel = window.getSelection()
+      const sel = W().getSelection()
       const cell = el && sel.focusNode && el.contains(sel.focusNode) ? cellAt(el, sel.focusNode) : null
       // 'xls' = 엑셀 양식 표 (병합이 있어서 줄·칸 추가는 못 함)
       const yes = cell ? (cell.closest('table')?.dataset.xls ? 'xls' : true) : false
       setInTable((cur) => (cur === yes ? cur : yes))
     }
-    document.addEventListener('selectionchange', onSel)
-    return () => document.removeEventListener('selectionchange', onSel)
+    const d = D()
+    d.addEventListener('selectionchange', onSel)
+    return () => d.removeEventListener('selectionchange', onSel)
   }, [editorRef])
 
   const changed = () => {
@@ -385,14 +390,14 @@ export default function MemoEditor({ initial, editorRef, apiRef, onEdit, onPaste
       const m = re.exec(text)
       if (!m) continue
       record()
-      const r = document.createRange()
+      const r = D().createRange()
       r.setStart(node, sel.focusOffset - m[1].length - marks)
       r.setEnd(node, sel.focusOffset)
       sel.removeAllRanges()
       sel.addRange(r)
       exec('insertHTML', `<${tag}>${inlineHtml(m[1].replace(/([*~\\])/g, '\\$1'))}</${tag}>`)
       // 이어 쓰는 글은 꾸밈 없이
-      if (document.queryCommandState(cmd)) exec(cmd)
+      if (D().queryCommandState(cmd)) exec(cmd)
       history.current.typingAt = 0
       return
     }
@@ -401,7 +406,7 @@ export default function MemoEditor({ initial, editorRef, apiRef, onEdit, onPaste
   const onInput = (e) => {
     const ne = e.nativeEvent
     const el = editorRef.current
-    const sel = window.getSelection()
+    const sel = W().getSelection()
     if (ne.inputType === 'insertText' && !ne.isComposing && sel.isCollapsed && sel.focusNode) {
       if (ne.data === ' ') blockRule(el, sel)
       else if (ne.data === '*' || ne.data === '~') inlineRule(sel)
@@ -416,7 +421,7 @@ export default function MemoEditor({ initial, editorRef, apiRef, onEdit, onPaste
 
   const onKeyDown = (e) => {
     const el = editorRef.current
-    const sel = window.getSelection()
+    const sel = W().getSelection()
     const mod = e.ctrlKey || e.metaKey
     const key = e.key.toLowerCase()
     if (mod && (key === 'z' || key === 'y')) {
@@ -516,21 +521,22 @@ export default function MemoEditor({ initial, editorRef, apiRef, onEdit, onPaste
     const x0 = e.clientX
     const w0 = parseFloat(col.style.width) || col.getBoundingClientRect().width / zoom
     el.classList.add('xls-col-resize')
+    const win = W()
     const move = (ev) => {
       col.style.width = `${Math.max(8, Math.round(w0 + (ev.clientX - x0) / zoom))}px`
       table.style.width = `${sumCols(group)}px`
     }
     const up = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
+      win.removeEventListener('pointermove', move)
+      win.removeEventListener('pointerup', up)
+      win.removeEventListener('pointercancel', up)
       el.classList.remove('xls-col-resize')
       history.current.typingAt = 0
       changed()
     }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
+    win.addEventListener('pointermove', move)
+    win.addEventListener('pointerup', up)
+    win.addEventListener('pointercancel', up)
   }
 
   const onClick = (e) => {
@@ -571,13 +577,13 @@ export default function MemoEditor({ initial, editorRef, apiRef, onEdit, onPaste
     if (frag.lastChild?.tagName === 'P' && !frag.lastChild.textContent && frag.childNodes.length > 1) frag.lastChild.remove()
     const nodes = [...frag.childNodes]
     if (!nodes.length) return
-    const sel = window.getSelection()
+    const sel = W().getSelection()
     if (!sel.isCollapsed) sel.deleteFromDocument()
     const top = sel.focusNode && el.contains(sel.focusNode) ? topAt(el, sel.focusNode) : null
     let rest = null // 줄 가운데에 넣어 둘로 나뉜 뒷부분
     if (!top || top === el) el.append(frag)
     else if (/^(P|H[1-6]|BLOCKQUOTE|DIV)$/.test(top.tagName)) {
-      const r = document.createRange()
+      const r = D().createRange()
       r.setStart(sel.focusNode, sel.focusOffset)
       r.setEnd(top, top.childNodes.length)
       const tail = r.extractContents()
@@ -641,7 +647,7 @@ export default function MemoEditor({ initial, editorRef, apiRef, onEdit, onPaste
       return
     }
     const el = editorRef.current
-    const cell = cellAt(el, window.getSelection().focusNode)
+    const cell = cellAt(el, W().getSelection().focusNode)
     let rows = null
     let md = null
     let xls = null
@@ -688,7 +694,7 @@ export default function MemoEditor({ initial, editorRef, apiRef, onEdit, onPaste
   // ---------- 표 버튼 ----------
   const editTable = (fn) => {
     const el = editorRef.current
-    const cell = cellAt(el, window.getSelection().focusNode)
+    const cell = cellAt(el, W().getSelection().focusNode)
     if (!cell) return
     record()
     const table = cell.closest('table')
@@ -715,7 +721,7 @@ export default function MemoEditor({ initial, editorRef, apiRef, onEdit, onPaste
   // 엑셀 양식 표: 병합 때문에 줄·칸 추가는 안 되고, 일반 표로 바꾸면 할 수 있음
   const xlsTable = (fn) => {
     const el = editorRef.current
-    const cell = cellAt(el, window.getSelection().focusNode)
+    const cell = cellAt(el, W().getSelection().focusNode)
     const table = cell?.closest('table')
     if (!table) return
     record()
