@@ -32,7 +32,7 @@ import { MAX_ZOOM, MIN_ZOOM } from '../lib/zoom'
 import { adaptState, newRevKey, revisionReport } from '../lib/revision'
 import RevisionDialog from './RevisionDialog'
 import NotepadFloat from './NotepadFloat'
-import { useMemoDock } from '../lib/memoDock'
+import { setMemoDock, useMemoDock } from '../lib/memoDock'
 import PageNavigator, { carryThumbs } from './PageNavigator'
 import { loadPdf } from '../lib/pdf'
 import { MAX_UPLOAD_BYTES } from '../lib/cloudStore'
@@ -675,7 +675,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
       }
       return [...fs, { id, x, y }]
     })
-    setMemoOpen(null)
+    setMemoOpen((cur) => (cur?.id === id ? null : cur))
   }
   // 카드를 새 창으로: 누른 그 순간에 창을 열어야 팝업 차단에 안 걸림. 이미 열려 있으면 그 창을 앞으로
   const popoutMemo = (id, rect) => {
@@ -697,6 +697,20 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
     const p = popoutsRef.current.find((x) => x.id === id)
     if (p && !p.win.closed) p.win.close()
     setPopouts((ps) => ps.filter((x) => x.id !== id))
+  }
+  // 카드 자리 바꾸기 (카드 머리줄의 '자리' 단추 하나): 'right' | 'bottom' | 'float' | 'window'
+  // 오른쪽·아래는 모든 카드 공통 자리(memoDock)에 이 카드를 놓고, 띄워 두기는 도면 위에 여러 개, 새 창은 브라우저 창
+  const placeMemo = (id, next, rect, parentRect) => {
+    if (next === 'window') return popoutMemo(id, rect) // 누른 순간 창을 열어야 해서 맨 먼저
+    const fromWindow = popoutsRef.current.some((p) => p.id === id)
+    if (fromWindow) {
+      closePopout(id)
+      window.focus()
+    }
+    if (next === 'float') return pinMemo(id, fromWindow ? null : rect, fromWindow ? null : parentRect)
+    setMemoDock(next)
+    setFloats((fs) => fs.filter((f) => f.id !== id))
+    setMemoOpen((cur) => (cur?.id === id ? cur : { id, others: [] }))
   }
   // 새 창 카드가 지워졌거나(되돌리기 등) 숨겨지면 그 창도 닫음
   useEffect(() => {
@@ -1397,11 +1411,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
             memo={m}
             others={[]}
             popout
-            onPopin={() => {
-              closePopout(id)
-              window.focus()
-              setMemoOpen({ id, others: [] })
-            }}
+            onPlace={(next) => placeMemo(id, next)}
             onChange={(patch) => editMemo(id, patch)}
             onClose={() => closePopout(id)}
             onDelete={() => {
@@ -1827,7 +1837,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
                 others={[]}
                 float={f}
                 onMove={(pos) => setFloats((fs) => fs.map((x) => (x.id === m.id ? { ...x, ...pos } : x)))}
-                onPopout={(rect) => popoutMemo(m.id, rect)}
+                onPlace={(next, rect, parentRect) => placeMemo(m.id, next, rect, parentRect)}
                 onFront={() => setFloats((fs) => (fs[fs.length - 1]?.id === m.id ? fs : [...fs.filter((x) => x.id !== m.id), f]))}
                 onChange={(patch) => editMemo(m.id, patch)}
                 onClose={() => setFloats((fs) => fs.filter((x) => x.id !== m.id))}
@@ -1862,8 +1872,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
               <MemoPanel
                 key={memoItem.id}
                 memo={memoItem}
-                onPin={(rect, parentRect) => pinMemo(memoItem.id, rect, parentRect)}
-                onPopout={(rect) => popoutMemo(memoItem.id, rect)}
+                onPlace={(next, rect, parentRect) => placeMemo(memoItem.id, next, rect, parentRect)}
                 others={memoOpen.others.map((id) => measurements.find((m) => m.id === id)).filter((m) => m && !m.hidden)}
                 onSwitch={(id) => setMemoOpen((cur) => ({ ...cur, id }))}
                 onChange={(patch) => editMemo(memoItem.id, patch)}
