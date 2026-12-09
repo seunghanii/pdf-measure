@@ -7,7 +7,7 @@ import { toPictureFile } from '../lib/clipPicture'
 import MemoEditor, { MemoHelp } from './MemoEditor'
 import PhotoViewer from './PhotoViewer'
 import DocPreview from './DocPreview'
-import { InstFields, IssueFields, RelatedDocs } from './InstCard'
+import { DocRolePicker, InstFields, IssueFields, RelatedDocs } from './InstCard'
 import ExcelFiles from './ExcelFiles'
 import CableSchedules, { CablePicker } from './CableSchedules'
 import { MAX_EXCEL_BYTES, XLSM_TYPE, XLSX_TYPE, excelType, isExcelFile, isOldExcel, newFileId } from '../lib/excel'
@@ -488,6 +488,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
       {/* 계기 카드 칸 (계기 카드일 때만) */}
       {memo.inst && <InstFields memo={memo} onChange={onChange} kinds={kinds} onAddKind={onAddKind} reading={tagReading} onReadTag={onReadTag && (() => onReadTag(true))} compact={bottom} />}
       {memo.inst && <IssueFields key={memo.id} memo={memo} onChange={onChange} compact={bottom} />}
+      {memo.inst && <DocRolePicker memo={memo} docId={docId} library={library} onChange={onChange} onSetDocType={onSetDocType} onSetDocRoles={onSetDocRoles} compact={bottom} />}
       {memo.sync && <SyncBar count={syncMates?.length ?? 0} onUnlink={onUnlinkCard} />}
 
       {/* 관련 도면 (여러 개) + 같은 카드(카드 가져오기로 맞춘 카드)가 있는 도면 */}
@@ -496,8 +497,6 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
         library={library}
         docId={docId}
         mates={memo.sync ? syncMates : null}
-        onSetDocType={onSetDocType}
-        onSetDocRoles={onSetDocRoles}
         onChange={onChange}
         onOpen={(l) => (l.photo ? openPhotoLink(l) : setPreviewing(l))}
         onPick={onPickLink}

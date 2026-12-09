@@ -437,8 +437,7 @@ export function StatusPicker({ done, onChange, className = '' }) {
 // 2개 이상이면 끌어서 순서 바꾸기 (왼쪽 ⋮⋮ 손잡이: 터치도 바로, 마우스는 줄 어디든 끌기)
 // mates: 같은 카드(카드 가져오기로 맞춘 카드) 목록 (lib/cardSync.js groupMates). 손으로 연결하지 않아도 그 도면이 구분과 함께 맨 위에 보임.
 //   손으로 해 둔 연결이 같은 카드(또는 그 도면, 이 카드 자신)를 가리키면 겹치므로 화면에서만 숨김 (데이터는 그대로, 연결 끊으면 다시 보임)
-// docId·onSetDocType·onSetDocRoles: Equipment 카드의 '이 도면' 구분 고르기 (DocRolePicker)
-export function RelatedDocs({ memo, library, docId, mates, onSetDocType, onSetDocRoles, onChange, onOpen, onPick, compact = false }) {
+export function RelatedDocs({ memo, library, docId, mates, onChange, onOpen, onPick, compact = false }) {
   const links = memoLinks(memo)
   const mateItems = new Set((mates ?? []).map((x) => x.id))
   const mateDocs = new Set((mates ?? []).map((x) => x.docId))
@@ -464,7 +463,6 @@ export function RelatedDocs({ memo, library, docId, mates, onSetDocType, onSetDo
   const any = shown.length > 0 || mateRows.length > 0
   return (
     <div className={`border-b border-ink-100 px-3 py-1.5 text-xs ${compact ? 'flex flex-wrap items-center gap-x-3 gap-y-1' : ''}`}>
-      {memo.inst && <DocRolePicker memo={memo} docId={docId} library={library} onChange={onChange} onSetDocType={onSetDocType} onSetDocRoles={onSetDocRoles} compact={compact} />}
       {any && (
         <ul className={compact ? 'contents' : 'mb-1 flex flex-col gap-1'}>
           {mateRows.map((x) => (
@@ -608,7 +606,8 @@ export function RelatedDocs({ memo, library, docId, mates, onSetDocType, onSetDo
 // Equipment 카드가 놓인 이 도면의 구분 (P&ID, Location …). 같은 카드의 관련 도면 목록에 이 이름으로 보임.
 // 처음 고르면 이 도면 기본값(library.docTypes)이 되어 이 도면의 다른 카드도 따름. 기본값과 다르게 고르면 이 카드만.
 // 고른 것을 다시 누르면 이 카드는 '구분 없음'
-function DocRolePicker({ memo, docId, library, onChange, onSetDocType, onSetDocRoles, compact }) {
+// 관련 도면 목록과 섞여 보이지 않게 Issue 줄처럼 따로 한 줄 (왼쪽 이름표 + 오른쪽 고르기)
+export function DocRolePicker({ memo, docId, library, onChange, onSetDocType, onSetDocRoles, compact }) {
   const roles = docRoleList(library?.docRoles)
   const base = library?.docTypes?.[docId] ?? ''
   const mine = cardRole(memo.docRole, docId, library)
@@ -630,13 +629,14 @@ function DocRolePicker({ memo, docId, library, onChange, onSetDocType, onSetDocR
     if (name !== mine) pick(name)
   }
   return (
-    <div className={`flex flex-wrap items-center gap-1 ${compact ? '' : 'mb-1.5'}`} role="group" aria-label="이 도면 구분">
+    <div className={`flex items-start gap-2 border-b border-ink-100 px-3 ${compact ? 'py-1.5' : 'py-2'}`}>
       <span
-        className="mr-0.5 text-[11px] font-semibold text-ink-500"
+        className={`text-[11px] font-semibold tracking-wide text-ink-500 ${compact ? '' : 'w-20'} shrink-0 pt-0.5`}
         title="이 카드가 있는 도면이 무엇인지 (같은 카드를 가져온 다른 도면의 관련 도면 목록에 이 이름으로 보여요)"
       >
-        이 도면
+        이 도면 구분
       </span>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1" role="group" aria-label="이 도면 구분">
       {options.map((r) => {
         const on = r === mine
         return (
@@ -677,6 +677,7 @@ function DocRolePicker({ memo, docId, library, onChange, onSetDocType, onSetDocR
             +
           </button>
         ))}
+      </div>
     </div>
   )
 }
