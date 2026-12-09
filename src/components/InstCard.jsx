@@ -8,6 +8,7 @@ import { useDragReorder } from '../lib/useDragReorder'
 import BoxIcon from './BoxIcon'
 import CopyButton from './CopyButton'
 import { addIssue, clearIssue, clearedIssues, editIssue, fmtIssueDay, hasIssue, openIssues, setIssueFlag } from '../lib/issues'
+import StatusMark from './StatusMark'
 
 // 메모장 안의 계기 카드 칸: Tag. No, Description, 종류, 상태
 // onChange(patch): 메모 항목에 합칠 값. kinds: 계기 종류 목록, onAddKind(약어): 목록에 더하기 (모든 도면 공통)
@@ -274,7 +275,7 @@ export function InstFields({ memo, onChange, kinds, onAddKind, reading, onReadTa
     <div className={`flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-ink-500 ${compact ? '' : 'pl-[5.5rem]'}`} aria-label="완료 날짜">
       {dated.map((d) => (
         <span key={d.id} className="flex items-center gap-1 whitespace-nowrap">
-          <span className="h-1.5 w-1.5 rounded-full" style={{ background: d.color }} />
+          <StatusMark status={d?.id} className="h-2.5 w-2.5" />
           {d.label} <span className="tabular-nums text-ink-600">{fmtDay(d.date)}</span>
         </span>
       ))}
@@ -380,12 +381,7 @@ export function StatusPicker({ done, onChange, className = '' }) {
               }`}
               style={on ? { background: s.color, '--tw-ring-color': s.color } : undefined}
             >
-              {!on && <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />}
-              {on && s.id !== DEFAULT_STATUS && (
-                <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M5 12l5 5 9-10" />
-                </svg>
-              )}
+              <StatusMark status={s.id} onColor={on} className="h-2.5 w-2.5" />
               {s.label}
               {date && <span className="sr-only"> {fmtDay(date)}</span>}
             </button>
@@ -404,7 +400,7 @@ export function StatusPicker({ done, onChange, className = '' }) {
           }}
         >
           <span className="flex items-center gap-1 font-semibold text-ink-700">
-            <span className="h-2 w-2 rounded-full" style={{ background: open.color }} />
+            <StatusMark status={open?.id} className="h-2.5 w-2.5" />
             {open.label} 완료일
           </span>
           <input

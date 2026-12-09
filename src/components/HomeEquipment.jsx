@@ -12,6 +12,7 @@ import { useCables } from '../lib/cableSchedule'
 import { mergeByTag, systemOf } from '../lib/progress'
 import HomeProgress from './HomeProgress'
 import MissingTags from './MissingTags'
+import { StatusChip } from './StatusMark'
 
 const InstListDialog = lazy(() => import('./InstListDialog'))
 const CableScheduleDialog = lazy(() => import('./CableScheduleDialog'))
@@ -252,10 +253,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
                       {r.kind}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: `${st.color}1f`, color: st.color }}>
-                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: st.color }} aria-hidden="true" />
-                        {st.label}
-                      </span>
+                      <StatusChip status={st.id} />
                       {r.issue ? <span className="ml-1.5 text-xs font-medium text-danger-600">● Issue</span> : null}
                     </td>
                     <td className="px-3 py-2 text-xs whitespace-nowrap text-ink-500 tabular-nums">{lastDone?.date ? fmtDay(lastDone.date) : ''}</td>

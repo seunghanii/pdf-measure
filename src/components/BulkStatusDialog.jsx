@@ -6,6 +6,7 @@ import { INST_STATUSES, DEFAULT_STATUS, doneDates, fmtDay, statusOf, tagKey } fr
 import { applyDone, nextDone, planChanges, readStatusSheets } from '../lib/bulkStatus'
 import { readTables } from '../lib/instList'
 import { uniqueEquip } from '../lib/progress'
+import { StatusChip } from './StatusMark'
 
 const SHOW = 300
 const STEPS = INST_STATUSES.filter((s) => s.id !== DEFAULT_STATUS)
@@ -15,10 +16,7 @@ function StatusCell({ done, status }) {
   const dated = doneDates(done)
   return (
     <div className="min-w-0">
-      <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap" style={{ background: `${st.color}1f`, color: st.color }}>
-        <span className="h-1.5 w-1.5 rounded-full" style={{ background: st.color }} aria-hidden="true" />
-        {st.label}
-      </span>
+      <StatusChip status={st.id} />
       <div className="mt-0.5 text-[11px] text-ink-400 tabular-nums">
         {STEPS.filter((s) => s.id in done)
           .map((s) => `${s.label}${done[s.id] ? ` ${fmtDay(done[s.id])}` : ''}`)

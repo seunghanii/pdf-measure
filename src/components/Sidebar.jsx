@@ -3,13 +3,14 @@ import { TYPE_INFO, describe } from '../lib/measure'
 import { UNITS, calibrationInput, formatArea, formatLength, parseNumber } from '../lib/units'
 import { isMarkup, kindName } from '../lib/markup'
 import { CATEGORY_COLORS, CATEGORY_PRESETS, categoryTotals } from '../lib/categories'
-import { listGroup } from '../lib/instrument'
+import { listGroup, statusOf } from '../lib/instrument'
 import { PANELS } from '../lib/workMode'
 import { TRASH_DAYS, leftLabel } from '../lib/trash'
 import { loadUncalHidden, saveUncalHidden } from '../lib/scalePanel'
 import { loadFolded, saveFolded } from '../lib/sectionFold'
 import { useInstLabelsOff } from '../lib/instLabels'
 import { SIDEBAR_DEFAULT_W, clampSidebarWidth, setSidebarWidth, useSidebarWidth } from '../lib/sidebarWidth'
+import StatusMark from './StatusMark'
 
 export default function Sidebar({
   calibration,
@@ -605,7 +606,13 @@ const ItemRow = memo(function ItemRow({ m, mmPerPt, unit, otherPage, gonePage, s
         selected ? 'bg-brand-50 ring-1 ring-brand-200' : 'hover:bg-ink-50'
       } ${m.hidden ? 'opacity-50' : ''}`}
     >
-      <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
+      {m.inst ? (
+        <span className="mt-1 shrink-0" title={statusOf(m.inst.status).label}>
+          <StatusMark status={m.inst.status} className="h-3 w-3" />
+        </span>
+      ) : (
+        <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
+      )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1">
           <input

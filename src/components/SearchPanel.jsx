@@ -3,6 +3,7 @@ import { ensureIndexed, listIndexes, onIndexed, scopeOf, useIndexerStatus } from
 import { searchIndex, searchNotes, splitMatch, textHas } from '../lib/textIndex'
 import { colorHex, displayName, fileBase } from '../lib/library'
 import { INST_STATUSES } from '../lib/instrument'
+import StatusMark from './StatusMark'
 
 const INST_STATUS_MAP = new Map(INST_STATUSES.map((s) => [s.id, s]))
 
@@ -233,7 +234,7 @@ export default function SearchPanel({ store, recent, library, onOpenHit, onOpenD
                         onClick={() => onOpenHit(doc, { page: row.page, rect: { x: row.rect[0], y: row.rect[1], w: row.rect[2], h: row.rect[3] }, hidden: !!row.hidden, itemId: row.id })}
                         className={rowCls(`e:${doc.id}:${row.id}`)}
                       >
-                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: st?.color }} aria-hidden="true" />
+                        <StatusMark status={st?.id} className="h-3 w-3" />
                         <span className="min-w-0 flex-1 truncate">
                           <span className="font-mono text-[13px] font-medium">
                             <Highlighted text={row.tag || '(Tag 없음)'} query={query} />

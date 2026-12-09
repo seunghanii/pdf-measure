@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { INST_STATUSES, tint } from '../lib/instrument'
 import { compareKeys, groupCounts, missingTags, systemOf, totals, uniqueEquip } from '../lib/progress'
+import StatusMark from './StatusMark'
 
 const pct = (n, total) => (total ? Math.round((n / total) * 100) : 0)
 const DONE = 'checked'
@@ -126,7 +127,7 @@ export default function HomeProgress({ all, listRows, onPickGroup, onShowMissing
         <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-3 lg:grid-cols-6">
           {INST_STATUSES.map((s) => (
             <li key={s.id} className="flex min-w-0 items-center gap-1.5">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden="true" />
+              <StatusMark status={s?.id} className="h-3 w-3" />
               <span className="min-w-0 flex-1 truncate text-ink-600">{s.label}</span>
               <span className="font-medium text-ink-900 tabular-nums">{(total.counts.get(s.id) ?? 0).toLocaleString()}</span>
               <span className="w-9 text-right text-xs text-ink-400 tabular-nums">{pct(total.counts.get(s.id) ?? 0, total.total)}%</span>
@@ -179,7 +180,7 @@ export default function HomeProgress({ all, listRows, onPickGroup, onShowMissing
               {INST_STATUSES.map((s) => (
                 <th key={s.id} className="px-2 py-2 text-right font-semibold whitespace-nowrap" title={s.label}>
                   <span className="inline-flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full" style={{ background: s.color }} aria-hidden="true" />
+                    <StatusMark status={s?.id} className="h-2.5 w-2.5" />
                     {s.label}
                   </span>
                 </th>

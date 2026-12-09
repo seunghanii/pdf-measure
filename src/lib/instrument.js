@@ -11,13 +11,14 @@ import { isDefaultName } from './categories'
 import { lookupTag } from './instList'
 import { issueSummary } from './issues'
 
+// shape: 색을 구분하기 어려워도 알아보게 상태마다 모양이 다름 (components/StatusMark.jsx). 어디서나 이 색·모양만 씀
 export const INST_STATUSES = [
-  { id: 'pre', label: 'Not Installed', color: '#64748b' },
-  { id: 'hookup', label: 'Hook-up', color: '#7c3aed' },
+  { id: 'pre', label: 'Not Installed', color: '#64748b', shape: 'ring' },
+  { id: 'hookup', label: 'Hook-up', color: '#7c3aed', shape: 'triangle' },
   // id 는 PR #44 판 그대로 (설치·결선·루프 체크 완료 → 이름만 현장 용어로)
-  { id: 'installed', label: 'Cable Pulling', color: '#2563eb' },
-  { id: 'wired', label: 'Termination', color: '#d97706' },
-  { id: 'checked', label: 'Loop Check', color: '#16a34a' },
+  { id: 'installed', label: 'Cable Pulling', color: '#2563eb', shape: 'square' },
+  { id: 'wired', label: 'Termination', color: '#d97706', shape: 'diamond' },
+  { id: 'checked', label: 'Loop Check', color: '#16a34a', shape: 'check' },
 ]
 export const DEFAULT_STATUS = 'pre'
 export const statusOf = (id) => INST_STATUSES.find((s) => s.id === id) ?? INST_STATUSES[0]
