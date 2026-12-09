@@ -6,7 +6,7 @@ import { canCategorize, newCategoryId, nextCategoryColor, withCategory } from '.
 import { DEFAULT_BOX_OPACITY, FULL_CROP, MARKUP_STROKE, STROKE_TYPES, isCropped, isMarkup, rectOf, shapeOf, strokeOf } from '../lib/markup'
 import { ImageSource, freshImageIds, getImageBlob, isImageFile, newImageId, prepareImage, rememberImage } from '../lib/images'
 import { MARKUP_TOOL_IDS, TOOLS, toolForDigit } from '../lib/tools'
-import { BASIC_TOOL_IDS, loadMode, modeForTool, saveMode } from '../lib/workMode'
+import { BASIC_TOOL_IDS, START_MODE, modeForTool } from '../lib/workMode'
 import { toggleSnap } from '../lib/snapSetting'
 import { useAutosave } from '../lib/autosave'
 import { useDocIndex } from '../lib/indexer'
@@ -32,7 +32,7 @@ import { MAX_ZOOM, MIN_ZOOM } from '../lib/zoom'
 import { adaptState, newRevKey, revisionReport } from '../lib/revision'
 import RevisionDialog from './RevisionDialog'
 import NotepadFloat from './NotepadFloat'
-import { useMemoDock } from '../lib/memoDock'
+import { setMemoDock, useMemoDock } from '../lib/memoDock'
 import PageNavigator, { carryThumbs } from './PageNavigator'
 import { loadPdf } from '../lib/pdf'
 import { MAX_UPLOAD_BYTES } from '../lib/cloudStore'
@@ -42,6 +42,7 @@ import { readTagInBox } from '../lib/tagRead'
 import { SYNC_DELAY, applyFields, applyGroup, fetchSource, fieldsJson, groupMates, isSynced, lastJson, markSent, pushGroup, registerDoc, rememberMember, syncFields, unlinkPatch } from '../lib/cardSync'
 import { makeThumb } from '../lib/thumbs'
 import { openCardWindow } from '../lib/win'
+import UndoToast from './UndoToast'
 
 // 메모장은 마크다운 읽는 도구까지 필요할 때만 불러옴
 const MemoPanel = lazy(() => import('./MemoPanel'))
@@ -67,13 +68,13 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   // 페이지 편집 뒤 다시 그려질 때는 쓰던 도구 그대로
   const carried = useState(() => takePageEditCarry(doc.id))[0]
   // 작업 모드(보기·Equipment·측정·마크업): 왼쪽 도구 줄과 오른쪽 목록 탭을 정함. 단축키로 도구를 고르면 모드도 따라감
-  const [mode, setModeState] = useState(() => modeForTool(carried?.tool) ?? loadMode())
+  // 도면을 열면 늘 Equipment 모드로 시작 (측정·마크업 칸은 그 탭을 고를 때만 보임). 페이지 편집 뒤엔 쓰던 도구의 모드
+  const [mode, setModeState] = useState(() => modeForTool(carried?.tool) ?? START_MODE)
   const [tool, setTool] = useState(() => carried?.tool ?? (mode === 'measure' && saved?.calibration ? 'length' : 'select'))
   // 오른쪽 목록 탭: 모드를 바꾸면 그 탭으로 (보기 모드는 보던 탭 그대로)
   const [panel, setPanel] = useState(() => (mode === 'view' ? 'equip' : mode))
   const setMode = useCallback((m) => {
     setModeState(m)
-    saveMode(m)
     if (m !== 'view') setPanel(m)
   }, [])
   const toolMode = modeForTool(tool)
@@ -675,7 +676,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
       }
       return [...fs, { id, x, y }]
     })
-    setMemoOpen(null)
+    setMemoOpen((cur) => (cur?.id === id ? null : cur))
   }
   // 카드를 새 창으로: 누른 그 순간에 창을 열어야 팝업 차단에 안 걸림. 이미 열려 있으면 그 창을 앞으로
   const popoutMemo = (id, rect) => {
@@ -697,6 +698,20 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
     const p = popoutsRef.current.find((x) => x.id === id)
     if (p && !p.win.closed) p.win.close()
     setPopouts((ps) => ps.filter((x) => x.id !== id))
+  }
+  // 카드 자리 바꾸기 (카드 머리줄의 '자리' 단추 하나): 'right' | 'bottom' | 'float' | 'window'
+  // 오른쪽·아래는 모든 카드 공통 자리(memoDock)에 이 카드를 놓고, 띄워 두기는 도면 위에 여러 개, 새 창은 브라우저 창
+  const placeMemo = (id, next, rect, parentRect) => {
+    if (next === 'window') return popoutMemo(id, rect) // 누른 순간 창을 열어야 해서 맨 먼저
+    const fromWindow = popoutsRef.current.some((p) => p.id === id)
+    if (fromWindow) {
+      closePopout(id)
+      window.focus()
+    }
+    if (next === 'float') return pinMemo(id, fromWindow ? null : rect, fromWindow ? null : parentRect)
+    setMemoDock(next)
+    setFloats((fs) => fs.filter((f) => f.id !== id))
+    setMemoOpen((cur) => (cur?.id === id ? cur : { id, others: [] }))
   }
   // 새 창 카드가 지워졌거나(되돌리기 등) 숨겨지면 그 창도 닫음
   useEffect(() => {
@@ -896,6 +911,14 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
     readNewTag.current = null
     readTag(id)
   }, [measurements, readTag])
+  // 지우기·여러 개 만들기 뒤 화면 아래 '되돌리기' 알림 (components/UndoToast.jsx). Ctrl+Z 도 그대로 됨
+  const [undoToast, setUndoToast] = useState(null) // { text, onUndo, key }
+  const showUndo = useCallback((text, onUndo) => setUndoToast({ text, onUndo, key: Date.now() }), [])
+  const hideUndo = useCallback(() => setUndoToast(null), [])
+  const restoreRef = useRef(null) // restoreItems (아래에서 만듦)
+  useEffect(() => {
+    if (!active) setUndoToast(null) // 다른 탭·홈으로 가면 알림 끝
+  }, [active])
   // 태그 찾기에서 고른 태그 자리마다 계기 카드 만들기 (되돌리기 한 번에 모두 취소)
   const createCards = useCallback(
     (hits) => {
@@ -907,9 +930,10 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
       })
       commit((prev) => [...prev, ...cards])
       setSelectedIds(cards.map((c) => c.id))
-      setNotice(`Equipment ${cards.length}개를 만들었어요. 잘못 만든 것은 Ctrl+Z 로 한 번에 되돌릴 수 있어요.`)
+      const made = new Set(cards.map((c) => c.id))
+      showUndo(`Equipment ${cards.length}개를 만들었어요.`, () => commit((prev) => prev.filter((m) => !made.has(m.id))))
     },
-    [commit, instKinds],
+    [commit, instKinds, showUndo],
   )
 
   // ids: 지울 항목 id 배열 (기준선은 목록에서 따로 지움). 지운 항목은 휴지통으로 (keep: false 면 바로 버림)
@@ -921,8 +945,12 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
       if (keep && gone.length) setTrash((tr) => pushItems(tr, gone))
       commit((prev) => prev.filter((m) => !del.has(m.id)))
       setSelectedIds((s) => s.filter((id) => !del.has(id)))
+      if (keep && gone.length) {
+        const ids = gone.map((m) => m.id)
+        showUndo(gone.length === 1 ? `"${gone[0].name}" 항목을 지웠어요.` : `항목 ${gone.length}개를 지웠어요.`, () => restoreRef.current?.(ids, { quiet: true }))
+      }
     },
-    [commit],
+    [commit, showUndo],
   )
 
   // ---------- 항목 복사·붙여넣기 (Ctrl/Cmd+C, X, V) — lib/itemClipboard.js ----------
@@ -1071,7 +1099,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
 
   // 휴지통에서 되살리기: 원래 자리(같은 페이지·좌표)로 돌아감
   const restoreItems = useCallback(
-    (ids) => {
+    (ids, { quiet = false } = {}) => {
       const set = new Set(ids)
       const back = trashRef.current.filter((t) => set.has(t.item.id)).map((t) => t.item)
       if (!back.length) return
@@ -1079,10 +1107,11 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
       const add = back.filter((m) => !have.has(m.id))
       setTrash((tr) => tr.filter((t) => !set.has(t.item.id)))
       if (add.length) commit((prev) => [...prev, ...add])
-      setNotice(`${back.length === 1 ? `"${back[0].name}" 항목을` : `항목 ${back.length}개를`} 되살렸어요.`)
+      if (!quiet) setNotice(`${back.length === 1 ? `"${back[0].name}" 항목을` : `항목 ${back.length}개를`} 되살렸어요.`)
     },
     [commit],
   )
+  restoreRef.current = restoreItems
   // 휴지통에서 완전히 지우기 (ids 가 없으면 휴지통 비우기)
   const purgeTrash = useCallback((ids) => {
     if (!ids) return setTrash([])
@@ -1397,11 +1426,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
             memo={m}
             others={[]}
             popout
-            onPopin={() => {
-              closePopout(id)
-              window.focus()
-              setMemoOpen({ id, others: [] })
-            }}
+            onPlace={(next) => placeMemo(id, next)}
             onChange={(patch) => editMemo(id, patch)}
             onClose={() => closePopout(id)}
             onDelete={() => {
@@ -1827,7 +1852,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
                 others={[]}
                 float={f}
                 onMove={(pos) => setFloats((fs) => fs.map((x) => (x.id === m.id ? { ...x, ...pos } : x)))}
-                onPopout={(rect) => popoutMemo(m.id, rect)}
+                onPlace={(next, rect, parentRect) => placeMemo(m.id, next, rect, parentRect)}
                 onFront={() => setFloats((fs) => (fs[fs.length - 1]?.id === m.id ? fs : [...fs.filter((x) => x.id !== m.id), f]))}
                 onChange={(patch) => editMemo(m.id, patch)}
                 onClose={() => setFloats((fs) => fs.filter((x) => x.id !== m.id))}
@@ -1862,8 +1887,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
               <MemoPanel
                 key={memoItem.id}
                 memo={memoItem}
-                onPin={(rect, parentRect) => pinMemo(memoItem.id, rect, parentRect)}
-                onPopout={(rect) => popoutMemo(memoItem.id, rect)}
+                onPlace={(next, rect, parentRect) => placeMemo(memoItem.id, next, rect, parentRect)}
                 others={memoOpen.others.map((id) => measurements.find((m) => m.id === id)).filter((m) => m && !m.hidden)}
                 onSwitch={(id) => setMemoOpen((cur) => ({ ...cur, id }))}
                 onChange={(patch) => editMemo(memoItem.id, patch)}
@@ -2042,6 +2066,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
           onConfirm={applyCalibration}
         />
       )}
+      <UndoToast key={undoToast?.key} toast={undoToast} onDone={hideUndo} />
     </ImageSource.Provider>
     </>
   )

@@ -10,6 +10,7 @@ import { colorHex, displayName, folderPath } from '../lib/library'
 import { INST_STATUSES } from '../lib/instrument'
 import { uniqueEquip } from '../lib/progress'
 import { getThumb, subscribeThumbs } from '../lib/thumbs'
+import StatusMark from './StatusMark'
 
 const HomeNotepad = lazy(() => import('./HomeNotepad'))
 
@@ -178,7 +179,7 @@ function EquipProgress({ list, onShowEquip }) {
               {INST_STATUSES.map((s) => (
                 <li key={s.id}>
                   <button onClick={() => onShowEquip(s.id)} className="flex w-full min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 text-left hover:bg-ink-50">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden="true" />
+                    <StatusMark status={s?.id} className="h-3 w-3" />
                     <span className="min-w-0 flex-1 truncate text-ink-600">{s.label}</span>
                     <span className="font-medium text-ink-900 tabular-nums">{counts.get(s.id) ?? 0}</span>
                   </button>

@@ -1,7 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cachedImageUrl, getImageBlob, isImageFile, newImageId, prepareImage, rememberImage } from '../lib/images'
 import { memoSummary, migrateMemo } from '../lib/memo'
-import { setMemoDock, useMemoDock } from '../lib/memoDock'
+import { useMemoDock } from '../lib/memoDock'
+import { docOf } from '../lib/win'
 import { htmlToMarkdown } from '../lib/memoMarkdown'
 import { toPictureFile } from '../lib/clipPicture'
 import MemoEditor, { MemoHelp } from './MemoEditor'
@@ -44,10 +45,11 @@ function loadBottomH() {
 // 메모장. 도면 오른쪽 위(또는 아래에 길게, memoDock 설정)에 떠 있고, 글을 바로 쓰고 사진을 글 사이에 넣습니다.
 // others: 같은 자리에 겹친 메모들 (누르면 그 메모로 바뀜)
 // backlinks: 다른 박스가 이 메모로 연결해 둔 것들 (양방향 연결, lib/backlinks.js)
-// 띄워 두기: onPin 이 있으면 머리줄에 '띄워 두기' 단추 (이 카드를 도면 위에 남겨 두고 다른 카드를 또 열 수 있음).
+// 카드 자리는 머리줄의 '자리' 단추 하나로 고름 (PlaceMenu): 오른쪽 · 아래 · 띄워 두기 · 새 창.
+// onPlace(next, rect, parentRect) 로 Workspace 가 옮김. 오른쪽/아래는 모든 카드 공통 설정(memoDock).
 // float {x, y} 가 있으면 띄워 둔 카드: 그 자리(부모 기준 px)에 떠 있고 머리줄을 끌어 옮김(onMove), 누르면 맨 앞으로(onFront)
-// 새 창: onPopout(rect) 가 있으면 머리줄에 '새 창으로' 단추. popout 이면 새 창 안의 카드 (창 가득, onPopin 으로 도면 창에 되돌리기)
-export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, onDelete, onOpenLink, onPickLink, store, library, docId, onNotice, kinds, onAddKind, backlinks, tagReading, onReadTag, onPin, float, onMove, onFront, onPopout, popout, onPopin, syncMates, onImportCard, onUnlinkCard, otherDocs, allItems, docName, onSetDocType, onSetDocRoles }) {
+// popout 이면 새 창 안의 카드 (창 가득)
+export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, onDelete, onOpenLink, onPickLink, store, library, docId, onNotice, kinds, onAddKind, backlinks, tagReading, onReadTag, onPlace, float, onMove, onFront, popout, syncMates, onImportCard, onUnlinkCard, otherDocs, allItems, docName, onSetDocType, onSetDocRoles }) {
   // 예전(사진을 아래 칸에 모아 둔) 메모는 처음 열 때 사진을 글 끝으로 옮김
   const [migrated] = useState(() => migrateMemo(memo))
   const [initialText, setInitialText] = useState(() => migrated?.text ?? memo.text ?? '')
@@ -64,6 +66,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
   const [bottomH, setBottomH] = useState(loadBottomH) // 아래 자리 높이 px, 없으면 기본
   const dock = useMemoDock() // 'right' | 'bottom' (모든 메모 공통)
   const bottom = dock === 'bottom' && !float && !popout
+  const place = popout ? 'window' : float ? 'float' : dock // 지금 카드 자리 (PlaceMenu)
   const panelRef = useRef(null)
   const editorRef = useRef(null)
   const editorApi = useRef(null)
@@ -391,72 +394,15 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
           </svg>
           {memo.inst ? '' : 'Equipment'}
         </button>
-        {onPopout && (
-          <button
-            onClick={() => {
+        {onPlace && (
+          <PlaceMenu
+            place={place}
+            onPick={(next) => {
+              if (next === place) return
               flush()
-              onPopout(panelRef.current?.getBoundingClientRect())
+              onPlace(next, panelRef.current?.getBoundingClientRect(), panelRef.current?.parentElement?.getBoundingClientRect())
             }}
-            className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
-            title="새 창으로 띄우기: 이 카드를 브라우저 새 창으로 열어 도면 옆에 두고 봐요 (내용은 바로 같아져요)"
-            aria-label="새 창으로 띄우기"
-          >
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" />
-            </svg>
-          </button>
-        )}
-        {popout && onPopin && (
-          <button
-            onClick={() => {
-              flush()
-              onPopin()
-            }}
-            className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-ink-500 hover:bg-ink-100 hover:text-ink-700"
-            title="도면 창으로 되돌리기: 이 창을 닫고 카드를 원래 창에서 열어요"
-          >
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M10 14L4 20M4 14v6h6M14 4h5a1 1 0 011 1v14a1 1 0 01-1 1h-5" />
-            </svg>
-            도면 창으로
-          </button>
-        )}
-        {onPin && (
-          <button
-            onClick={() => {
-              flush()
-              onPin(panelRef.current?.getBoundingClientRect(), panelRef.current?.parentElement?.getBoundingClientRect())
-            }}
-            className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
-            title="띄워 두기: 이 카드를 도면 위에 남겨 두고 다른 카드를 또 열어요 (여러 개 가능)"
-            aria-label="띄워 두기"
-          >
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 4h6l-1 5 3 3H7l3-3-1-5zM12 12v8" />
-            </svg>
-          </button>
-        )}
-        {!float && !popout && (
-        <button
-          onClick={() => setMemoDock(bottom ? 'right' : 'bottom')}
-          className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
-          title={bottom ? '메모장을 오른쪽에 놓기 (모든 메모에 적용)' : '메모장을 아래에 길게 놓기 (모든 메모에 적용)'}
-          aria-label={bottom ? '오른쪽에 놓기' : '아래에 놓기'}
-        >
-          {bottom ? (
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <path d="M14 4v16" />
-              <path d="M16.5 8h2M16.5 11h2" strokeLinecap="round" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <path d="M3 14h18" />
-              <path d="M7 17h6" strokeLinecap="round" />
-            </svg>
-          )}
-        </button>
+          />
         )}
         <button onClick={onClose} className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700" title={popout ? '창 닫기' : '닫기 (Esc)'}>
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -781,6 +727,83 @@ function Backlinks({ links, library, onOpen }) {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+// 카드 자리 고르기: 한 단추에서 오른쪽 · 아래 · 띄워 두기 · 새 창
+const PLACES = [
+  { id: 'right', label: '오른쪽', hint: '도면 오른쪽에 하나', icon: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M14 4v16" /></> },
+  { id: 'bottom', label: '아래', hint: '도면 아래에 길게 하나', icon: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 14h18" /></> },
+  { id: 'float', label: '띄워 두기', hint: '도면 위에 여러 개, 끌어서 옮김', icon: <><rect x="3" y="7" width="12" height="11" rx="2" /><path d="M8 4h11a2 2 0 012 2v9" /></> },
+  { id: 'window', label: '새 창', hint: '브라우저 새 창 (다른 화면에 두기)', icon: <path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" /> },
+]
+
+function PlaceMenu({ place, onPick }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  const cur = PLACES.find((p) => p.id === place) ?? PLACES[0]
+  useEffect(() => {
+    if (!open) return
+    const doc = docOf(ref.current) // 새 창 카드면 그 창의 문서
+    const away = (e) => {
+      if (!ref.current?.contains(e.target)) setOpen(false)
+    }
+    doc.addEventListener('pointerdown', away, true)
+    return () => doc.removeEventListener('pointerdown', away, true)
+  }, [open])
+  return (
+    <div
+      ref={ref}
+      className="relative"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) {
+          e.stopPropagation()
+          setOpen(false)
+        }
+      }}
+    >
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`카드 자리: ${cur.label}`}
+        title={`카드 자리: ${cur.label} (눌러서 오른쪽 · 아래 · 띄워 두기 · 새 창)`}
+        className={`flex items-center gap-0.5 rounded-md p-1 hover:bg-ink-100 hover:text-ink-700 ${open ? 'bg-ink-100 text-ink-700' : 'text-ink-400'}`}
+      >
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {cur.icon}
+        </svg>
+        <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        // 한 줄 네 칸: 카드가 작아도(아래 자리 160px) 잘리지 않게
+        <div role="menu" aria-label="카드 자리" className="absolute top-full right-0 z-30 mt-1 grid w-64 grid-cols-4 gap-0.5 rounded-xl bg-surface p-1 shadow-lg ring-1 ring-ink-200">
+          {PLACES.map((p) => {
+            const on = p.id === place
+            return (
+              <button
+                key={p.id}
+                role="menuitemradio"
+                aria-checked={on}
+                title={p.hint}
+                onClick={() => {
+                  setOpen(false)
+                  onPick(p.id)
+                }}
+                className={`flex flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-xs font-medium whitespace-nowrap transition-colors pointer-coarse:py-2.5 ${on ? 'bg-brand-50 text-brand-700' : 'text-ink-600 hover:bg-ink-50 hover:text-ink-800'}`}
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  {p.icon}
+                </svg>
+                {p.label}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

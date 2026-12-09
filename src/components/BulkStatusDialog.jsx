@@ -6,19 +6,29 @@ import { INST_STATUSES, DEFAULT_STATUS, doneDates, fmtDay, statusOf, tagKey } fr
 import { applyDone, nextDone, planChanges, readStatusSheets } from '../lib/bulkStatus'
 import { readTables } from '../lib/instList'
 import { uniqueEquip } from '../lib/progress'
+import { StatusChip } from './StatusMark'
 
 const SHOW = 300
 const STEPS = INST_STATUSES.filter((s) => s.id !== DEFAULT_STATUS)
+
+// 바꾸기 전 값으로 되돌릴 목록 (before: Map<docId, Map<itemId, done>>)
+function undoTarget(before) {
+  const target = new Map()
+  for (const [docId, prev] of before) {
+    if (!prev.size) continue
+    const m = new Map()
+    for (const [id, done] of prev) m.set(id, () => done)
+    target.set(docId, m)
+  }
+  return target
+}
 
 function StatusCell({ done, status }) {
   const st = statusOf(status)
   const dated = doneDates(done)
   return (
     <div className="min-w-0">
-      <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap" style={{ background: `${st.color}1f`, color: st.color }}>
-        <span className="h-1.5 w-1.5 rounded-full" style={{ background: st.color }} aria-hidden="true" />
-        {st.label}
-      </span>
+      <StatusChip status={st.id} />
       <div className="mt-0.5 text-[11px] text-ink-400 tabular-nums">
         {STEPS.filter((s) => s.id in done)
           .map((s) => `${s.label}${done[s.id] ? ` ${fmtDay(done[s.id])}` : ''}`)
@@ -39,7 +49,7 @@ export default function BulkStatusDialog({ store, cards, openIds = [], onClose, 
   const local = store.kind !== 'cloud'
 
   // Esc: 미리보기면 미리보기만 닫고, 아니면 창 닫기 (일하는 중에는 막음, Dialog canClose)
-  const onEscape = () => (plan ? setPlan(null) : onClose())
+  const onEscape = () => (plan ? setPlan(null) : close())
 
   const pick = async (file) => {
     if (!file) return
@@ -94,16 +104,22 @@ export default function BulkStatusDialog({ store, cards, openIds = [], onClose, 
 
   const undo = async () => {
     if (!result) return
-    const target = new Map()
-    for (const [docId, prev] of result.before) {
-      if (!prev.size) continue
-      const m = new Map()
-      for (const [id, done] of prev) m.set(id, () => done)
-      target.set(docId, m)
-    }
-    const res = await run(target, true)
+    const res = await run(undoTarget(result.before), true)
     setResult({ ...res, before: new Map(), undone: true })
   }
+  // 바꾼 뒤 창을 닫으면 홈 아래 '되돌리기' 알림으로 넘김 (HomeEquipment → UndoToast)
+  const close = () =>
+    onClose(
+      result && !result.undone && result.done > 0
+        ? {
+            text: `카드 ${result.done.toLocaleString()}개의 상태를 바꿨어요.`,
+            onUndo: async () => {
+              await applyDone(store, undoTarget(result.before))
+              onDone?.()
+            },
+          }
+        : null,
+    )
 
   // 지금 상태를 양식으로 받기: 작업 칸에 날짜(날짜 없이 고른 것은 ✓). 고쳐서 다시 올리면 됨
   const template = async () => {
@@ -143,7 +159,7 @@ export default function BulkStatusDialog({ store, cards, openIds = [], onClose, 
   const closeOk = !busy
   return (
     <Dialog
-      onClose={onClose}
+      onClose={close}
       onEscape={onEscape}
       canClose={closeOk}
       labelledBy="bulk-status-title"
@@ -157,7 +173,7 @@ export default function BulkStatusDialog({ store, cards, openIds = [], onClose, 
             </h3>
             <p className="mt-1 text-sm text-pretty text-ink-500">엑셀에 적힌 Tag. No 의 상태와 완료 날짜를 모든 도면의 Equipment 카드에 한 번에 넣어요. 바꾸기 전에 바뀔 내용을 먼저 보여 드려요.</p>
           </div>
-          <button onClick={onClose} disabled={!closeOk} aria-label="닫기" className="-mt-1 -mr-1 rounded-lg p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700 disabled:opacity-40">
+          <button onClick={close} disabled={!closeOk} aria-label="닫기" className="-mt-1 -mr-1 rounded-lg p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700 disabled:opacity-40">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>

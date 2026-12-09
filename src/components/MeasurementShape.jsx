@@ -5,8 +5,9 @@ import { TYPE_INFO, describe } from '../lib/measure'
 import { DEFAULT_BOX_OPACITY, FONT_FAMILY, RESIZE_DIRS, cropOf, fullImageRect, isMarkup, rectOf, resizeHandlePos, strokeOf, textMetricsOf } from '../lib/markup'
 import { useImageUrl } from '../lib/images'
 import { isLinkOnly, memoSummary } from '../lib/memo'
-import { instLabelText } from '../lib/instrument'
+import { instLabelText, statusOf } from '../lib/instrument'
 import { EQUIP_ICON, LINK_ICON, MEMO_ICON } from '../lib/boxKinds'
+import { StatusGlyph } from './StatusMark'
 
 function Label({ x, y, text, sub, color }) {
   return (
@@ -295,6 +296,13 @@ function MarkupShape({ m, zoom, selected, showHandles, showResize, draft }) {
           <g className="inst-issue" pointerEvents="none">
             <circle cx={r.x} cy={r.y} r={7} fill="#dc2626" stroke="white" strokeWidth={1.5} />
             <path d={`M${r.x} ${r.y - 3.6}v4.2M${r.x} ${r.y + 3.2}v.1`} stroke="white" strokeWidth={2} strokeLinecap="round" />
+          </g>
+        )}
+        {/* Equipment 상태 모양 (왼쪽 아래 안쪽): 색을 구분하기 어려워도 상태를 알아보게. 모양은 목록·카드와 같음 */}
+        {!draft && m.inst && r.w > 18 && r.h > 18 && (
+          <g className="inst-status" pointerEvents="none" transform={`translate(${r.x + 3} ${r.y + r.h - 14})`}>
+            <rect x={-1} y={-1} width={13} height={13} rx={3} fill="white" fillOpacity={0.85} />
+            <StatusGlyph shape={statusOf(m.inst.status).shape} color={statusOf(m.inst.status).color} />
           </g>
         )}
         {!draft && r.w > s + 6 && r.h > s + 6 && (

@@ -6,6 +6,7 @@ import { equipSearchKey, useEquipFilter } from '../lib/equipFilter'
 import EquipTh, { ClearPicks } from './EquipTh'
 import EquipStatusChips from './EquipStatusChips'
 import { useIndexerStatus } from '../lib/indexer'
+import StatusMark, { StatusChip } from './StatusMark'
 
 // 계기 목록 창 (도면 왼쪽에 떠 있음, 열어 둔 채로 도면을 볼 수 있게. 좁은 화면은 화면 가득)
 // - 목록: 계기 카드를 표로. 태그·상태로 걸러 보고, 누르면 도면의 그 자리로. CSV(엑셀) 내보내기
@@ -151,8 +152,9 @@ function StatusSelect({ value, onChange }) {
       value={value}
       label={st.label}
       onChange={onChange}
-      className="rounded-md border-0 py-0.5 pr-6 pl-1.5 text-xs font-semibold text-white"
-      style={{ background: st.color }}
+      className="rounded-full border-0 py-0.5 pr-6 pl-2 text-xs font-medium"
+      style={{ background: `${st.color}1f`, color: st.color }}
+      mark={<StatusMark status={st.id} />}
       aria-label="상태 바꾸기"
     >
       {INST_STATUSES.map((s) => (
@@ -166,7 +168,7 @@ function StatusSelect({ value, onChange }) {
 
 // 평소에는 드롭다운처럼 보이는 단추만 그리고, 누를 때만 진짜 <select> 를 만들어 바로 펼침.
 // 줄마다 <select> 를 두면 줄이 수백 개일 때 목록을 열고 거를 때 느려서 (574줄: 0.64초 → 0.1초, CPU 4배 느리게)
-function ClickSelect({ value, label, onChange, className, style, children, ...rest }) {
+function ClickSelect({ value, label, mark, onChange, className, style, children, ...rest }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useLayoutEffect(() => {
@@ -182,7 +184,14 @@ function ClickSelect({ value, label, onChange, className, style, children, ...re
   if (!open)
     return (
       <button type="button" onClick={() => setOpen(true)} className={`relative text-left ${className}`} style={style} {...rest}>
-        {label}
+        {mark ? (
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            {mark}
+            {label}
+          </span>
+        ) : (
+          label
+        )}
         <svg viewBox="0 0 12 12" className="pointer-events-none absolute top-1/2 right-1.5 h-2.5 w-2.5 -translate-y-1/2 opacity-70" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
           <path d="M3 4.5l3 3 3-3" />
         </svg>
@@ -424,9 +433,7 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
                       {here ? (
                         <StatusSelect value={r.status} onChange={(v) => onSetStatus(r.id, v)} />
                       ) : (
-                        <span className="rounded-md px-1.5 py-0.5 text-xs font-semibold text-white" style={{ background: statusOf(r.status).color }}>
-                          {statusOf(r.status).label}
-                        </span>
+<StatusChip status={r.status} />
                       )}
                       <DoneDates row={r} />
                     </td>

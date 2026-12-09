@@ -1,6 +1,7 @@
 // Equipment 상태별 개수 칩 (누르면 그 상태만) + Issue 칩. lib/equipFilter.js useEquipFilter 값을 그대로 받음
 // size 'md': 홈 Equipment 화면, 'sm': 도면 안 Equipment 목록. children: 뒤에 붙일 칩 (Type 없음, Type 고르기 등)
 import { INST_STATUSES } from '../lib/instrument'
+import StatusMark from './StatusMark'
 
 const STYLES = {
   md: {
@@ -35,7 +36,7 @@ export default function EquipStatusChips({ filter, size = 'md', children }) {
             className={`${s.base} ${on ? 'text-white' : s.off}`}
             style={on ? { background: st.color } : undefined}
           >
-            {!on && <span className="h-2 w-2 rounded-full" style={{ background: st.color }} aria-hidden="true" />}
+            <StatusMark status={st.id} onColor={on} className="h-2.5 w-2.5" />
             {st.label} <span className="tabular-nums">{counts.get(st.id) ?? 0}</span>
           </button>
         )

@@ -59,8 +59,20 @@ Tailwind 기본 색은 꺼 두었습니다(`--color-*: initial`). 아래 이름�
 ## 화면 구조 (2026-11 개편)
 
 - **홈**: 툴바의 화면 고르기(`components/HomeNav.jsx`) — 홈 현황판(`HomeDashboard.jsx`) · Equipment 표(`HomeEquipment.jsx`) · 도면 폴더 · 달력(`Calendar.jsx` `full`). 지금 화면은 이 탭 동안만 기억(`sessionStorage pdf-measure:home-view`).
-- **도면 화면**: 위 가운데 작업 모드(보기 · Equipment · 측정 · 마크업, `lib/workMode.js`). 모드가 왼쪽 세로 도구 줄(`ToolRail`)과 오른쪽 목록 탭을 정합니다. 단축키로 도구를 고르면 모드도 따라갑니다. 마지막 모드는 `localStorage pdf-measure:work-mode`.
+- **도면 화면**: 위 가운데 작업 모드(보기 · Equipment · 측정 · 마크업, `lib/workMode.js`). 모드가 왼쪽 세로 도구 줄(`ToolRail`)과 오른쪽 목록 탭을 정합니다. 단축키로 도구를 고르면 모드도 따라갑니다. 도면을 열면 늘 Equipment 모드로 시작합니다(`START_MODE`).
 - **마크업 설정 바**: 오른쪽 목록이 열려 있고 넓은 화면(lg 이상)이면 목록 탭 아래에 붙고, 아니면 툴바 아래에 뜹니다 (`MarkupStyleBar docked`).
 - **좁은 화면(lg 미만, 아이패드 세로)**: 오른쪽 목록은 아래에서 올라오는 시트(45% ↔ 85%).
 - **찾기·명령 창**: 어디서든 ⌘K / Ctrl+K (`SearchPanel` + App `commands`). 도면 안 명령은 `jcp:command` 이벤트로 열린 Workspace 에 전합니다.
 - 홈 '이어서 보기' 첫 쪽 그림은 도면을 열 때 만들어 이 브라우저에 보관(`lib/thumbs.js`).
+
+## Equipment 상태 표시 (2026-12)
+
+- 상태는 어디서나 **같은 색 + 같은 모양**(`components/StatusMark.jsx`, 색·모양은 `lib/instrument.js` `INST_STATUSES`).
+  Not Installed ○ · Hook-up ▲ · Cable Pulling ■ · Termination ◆ · Loop Check ✓. 색을 구분하기 어려워도 모양으로 알아봅니다.
+- 목록·표의 상태는 `StatusChip`(옅은 상태 색 바탕 + 모양 + 이름). 색 점(`rounded-full` 동그라미)을 새로 만들지 말고 `StatusMark` 를 쓰세요.
+- 도면 위 Equipment 박스는 왼쪽 아래 안쪽에 같은 모양을 작게 그립니다(`MeasurementShape` `inst-status`).
+
+## 카드 자리·되돌리기 알림 (2026-12)
+
+- 카드(메모·Equipment) 자리는 머리줄의 **자리 단추 하나**(`MemoPanel` `PlaceMenu`): 오른쪽 · 아래 · 띄워 두기(여러 개) · 새 창. Workspace `placeMemo`.
+- 지우기·여러 개 만들기·도면 지우기·상태 일괄 변경 뒤에는 화면 아래 가운데 **되돌리기 알림**(`components/UndoToast.jsx`, 6초, 마우스를 올리면 멈춤). 새 지우기 동작을 만들면 같은 알림을 띄우세요.

@@ -1,7 +1,7 @@
 // 홈 'Equipment' 화면: 모든 도면의 Equipment 를 한 표로. 상태·Issue·Type 으로 거르고, 줄을 누르면 그 도면 그 자리로.
 // Tag. No·Description·Type 칸을 누르면 그 자리로 가면서 Equipment 카드도 바로 엶.
 // 도면 목록 요약(summary.inst)만 읽음 (상태 바꾸기는 도면 안 카드에서). Inst list·Cable schedule 설정도 여기서.
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { compareTags, doneDates, downloadInstXlsx, fmtDay, instDone, statusOf } from '../lib/instrument'
 import { displayName } from '../lib/library'
 import { equipSearchKey, useEquipFilter } from '../lib/equipFilter'
@@ -12,6 +12,8 @@ import { useCables } from '../lib/cableSchedule'
 import { mergeByTag, systemOf } from '../lib/progress'
 import HomeProgress from './HomeProgress'
 import MissingTags from './MissingTags'
+import { StatusChip } from './StatusMark'
+import UndoToast from './UndoToast'
 
 const InstListDialog = lazy(() => import('./InstListDialog'))
 const CableScheduleDialog = lazy(() => import('./CableScheduleDialog'))
@@ -36,6 +38,8 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
   const [group, setGroup] = useState(prev?.group ?? null) // 진척 현황에서 고른 시스템·도면 { type: 'sys'|'doc', key, label }
   const [missingSys, setMissingSys] = useState(null)
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [undoToast, setUndoToast] = useState(null) // 상태 일괄 변경 뒤 '되돌리기' 알림
+  const hideUndo = useCallback(() => setUndoToast(null), [])
   const [shown, setShown] = useState(prev?.shown ?? PAGE)
   const scrollRef = useRef(null)
   const scrollTop = useRef(prev?.scrollTop ?? 0)
@@ -252,10 +256,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
                       {r.kind}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: `${st.color}1f`, color: st.color }}>
-                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: st.color }} aria-hidden="true" />
-                        {st.label}
-                      </span>
+                      <StatusChip status={st.id} />
                       {r.issue ? <span className="ml-1.5 text-xs font-medium text-danger-600">● Issue</span> : null}
                     </td>
                     <td className="px-3 py-2 text-xs whitespace-nowrap text-ink-500 tabular-nums">{lastDone?.date ? fmtDay(lastDone.date) : ''}</td>
@@ -307,9 +308,15 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
       )}
       {bulkOpen && (
         <Suspense fallback={null}>
-          <BulkStatusDialog store={store} cards={all} openIds={openIds} onClose={() => setBulkOpen(false)} onDone={onRefresh} />
+          <BulkStatusDialog store={store} cards={all} openIds={openIds} onClose={(undo) => {
+              setBulkOpen(false)
+              if (undo) setUndoToast({ ...undo, key: Date.now() })
+            }}
+            onDone={onRefresh}
+          />
         </Suspense>
       )}
+      <UndoToast key={undoToast?.key} toast={undoToast} onDone={hideUndo} />
       {cableOpen && (
         <Suspense fallback={null}>
           <CableScheduleDialog store={store} onClose={() => setCableOpen(false)} />

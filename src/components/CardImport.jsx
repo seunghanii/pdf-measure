@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react'
 import Dialog from './Dialog'
 import { instRows, statusOf, tagKey } from '../lib/instrument'
+import StatusMark from './StatusMark'
 
 const MAX_ROWS = 60
 
@@ -97,7 +98,7 @@ export default function CardImport({ memo, docId, docName, items, otherDocs, lib
                         disabled={linked}
                         className="flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left ring-1 ring-ink-200 hover:bg-brand-50 hover:ring-brand-300 disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:ring-ink-200"
                       >
-                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: st.color }} aria-hidden="true" />
+                        <StatusMark status={st?.id} className="h-3 w-3" />
                         <span className="min-w-0 flex-1">
                           <span className="flex min-w-0 items-baseline gap-2">
                             <span className="truncate text-sm font-semibold text-ink-800 tabular-nums">{r.tag || '(Tag 없음)'}</span>

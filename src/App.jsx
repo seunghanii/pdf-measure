@@ -25,6 +25,7 @@ const MOD_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navig
 import { ensureIndexed, forgetIndex, reindex, replaceIndex } from './lib/indexer'
 import { enqueuePageSync, isPageSyncPending, settlePageSync } from './lib/pageSync'
 import { linkRevision, resolveFile } from './lib/revision'
+import UndoToast from './components/UndoToast'
 
 // 도면 작업 화면(측정·툴바·오른쪽 목록 등)은 도면을 열 때만 필요해서 따로 받음 → 홈 첫 화면 JS 가 절반 가까이 줄어듦.
 // 기다리지 않게: 홈이 뜬 뒤 한가할 때, 그리고 도면을 열기 시작할 때(PDF 읽는 동안 함께) 미리 받아 둠
@@ -95,6 +96,8 @@ function Session({ store, user, onLogout, onChangePassword }) {
   useEffect(() => loadCables(store), [store]) // Cable schedule 목록: Equipment 카드에서 골라 그 계기 줄만
   const [recent, setRecent] = useState(store.kind === 'cloud' ? null : []) // null = 서버에서 불러오는 중
   const [library, setLibrary] = useState(EMPTY_LIBRARY) // 홈 화면 폴더
+  const [undoToast, setUndoToast] = useState(null) // 도면 지운 뒤 '되돌리기' 알림 { text, onUndo, key }
+  const hideUndo = useCallback(() => setUndoToast(null), [])
   const [error, setError] = useState('')
   const [warning, setWarning] = useState('')
   const [uploading, setUploading] = useState([]) // 서버에 올리는 중인 파일 이름
@@ -947,7 +950,9 @@ function Session({ store, user, onLogout, onChangePassword }) {
           onRemoveRecent={(item) => {
             // 휴지통으로 (폴더·별명은 그대로 두어 되살리면 제자리로). 탭으로 열려 있으면 탭도 닫음 (닫을 때 저장됨)
             closeTab(item.id)
-            updateLibrary((lib) => trashDoc(lib, item.id, displayName(lib, item.id, item.name)))
+            const name = displayName(libraryRef.current, item.id, item.name)
+            updateLibrary((lib) => trashDoc(lib, item.id, name))
+            setUndoToast({ text: `"${name}" 도면을 휴지통으로 옮겼어요.`, onUndo: () => updateLibrary((lib) => untrashDoc(lib, item.id)), key: Date.now() })
           }}
           cloud={cloud}
           showLogin={cloudConfigured && !user}
@@ -1005,6 +1010,7 @@ function Session({ store, user, onLogout, onChangePassword }) {
           </div>
         </div>
       )}
+      {!activeId && <UndoToast key={undoToast?.key} toast={undoToast} onDone={hideUndo} />}
     </div>
   )
 }
