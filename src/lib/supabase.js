@@ -31,6 +31,17 @@ export async function signUp(email, password) {
   return data
 }
 
+// 인터넷이 끊긴 채 앱을 켜면 로그인 시간(1시간)이 지난 경우 Supabase 가 세션을 못 늘려 '로그인 안 됨'으로 알려 줌.
+// 그래도 이 브라우저에 로그인 정보는 남아 있으니(연결되면 자동으로 늘어남) 그 사용자로 계속 씀 (lib/offlineStore.js)
+export function storedUser() {
+  try {
+    const s = JSON.parse(localStorage.getItem(supabase.auth.storageKey))
+    return s?.refresh_token && s.user?.id ? s.user : null
+  } catch {
+    return null
+  }
+}
+
 // 이 브라우저에서만 로그아웃 (기본값은 모든 기기에서 로그아웃이라 다른 컴퓨터의 로그인도 끊김)
 export async function signOut() {
   const { error } = await supabase.auth.signOut({ scope: 'local' })
@@ -66,6 +77,8 @@ export function authErrorMessage(e) {
 
 // 연결 자체가 안 될 때 (인터넷 끊김, 무료 프로젝트 일시 중지 등)
 export function networkHint(e) {
+  // 인터넷 없이 쓰는 중에 할 수 없는 일 (lib/offlineStore.js 가 만든 안내)
+  if (e?.code === 'offline' && e.message && e.message !== 'offline') return e.message
   const msg = String(e?.message ?? e ?? '')
   if (e?.name === 'AuthRetryableFetchError' || /failed to fetch|networkerror|load failed|fetch failed/i.test(msg))
     return '서버에 연결하지 못했어요. 인터넷 연결을 확인하고, 계속 안 되면 Supabase 프로젝트가 일시 중지됐는지 확인해 주세요.'

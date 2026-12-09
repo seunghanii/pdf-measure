@@ -624,6 +624,28 @@ export function createCloudStore(supabase, user) {
       if (blob) cachePut(rec.path, blob).catch(() => {})
     },
 
+    // ---------- 인터넷 없이 쓰기용 (lib/offlineStore.js) ----------
+    pathOf: pathFor,
+    // 모든 도면의 저장 시각·PDF 자리 (미리 받아 둘 것 고르기)
+    async listHeads() {
+      const rows = check(
+        await table().select('file_key, name, size, storage_path, has_file, last_opened, updated_at').eq('user_id', uid).neq('file_key', LIBRARY_KEY).gt('size', 0),
+      )
+      return rows.map(toRecord)
+    },
+    // 도면 여러 개의 전체 줄 (측정값 포함)
+    async getRows(ids) {
+      const out = []
+      for (let i = 0; i < ids.length; i += 10)
+        out.push(...check(await table().select(COLS).eq('user_id', uid).in('file_key', ids.slice(i, i + 10))).map(toRecord))
+      return out
+    },
+    // 모든 사진·첨부 파일 [{ id, docId }]
+    async listAllImages() {
+      const rows = check(await table().select('file_key, name').eq('user_id', uid).eq('size', 0).like('file_key', `${IMAGE_PREFIX}%`))
+      return rows.map((r) => ({ id: r.file_key.slice(IMAGE_PREFIX.length), docId: r.name }))
+    },
+
     // 보내는 중인 저장이 모두 끝날 때까지 (끝나자마자 이어 보내는 것까지)
     async whenIdle() {
       while (inflight.size) await Promise.allSettled([...inflight])

@@ -1,4 +1,5 @@
 import { createContext, useContext, useRef } from 'react'
+import OfflineBadge from './OfflineBadge'
 import { TOOLS, digitForTool } from '../lib/tools'
 import { toggleSnap, useSnapEnabled } from '../lib/snapSetting'
 import { MEMO_COLORS } from '../lib/memo'
@@ -74,6 +75,7 @@ export default function Toolbar({
           </div>
 
           <div className="flex items-center gap-2">
+            {syncStatus && <OfflineBadge />}
             {syncStatus && <SyncBadge status={syncStatus} />}
             {/* 개정·내보내기: 아이콘만 (이름은 마우스를 올리면 뜸). 개정판 이름이 있으면 옆에 작게 */}
             <div className="flex items-center gap-0.5" role="group" aria-label="도면">

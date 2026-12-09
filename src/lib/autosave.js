@@ -10,6 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { normalizeActivity, trackActivity } from './activity'
 import { mergeState } from './stateMerge'
 import { isPageSyncPending, settlePageSync } from './pageSync'
+import { SYNCED_EVENT } from './offlineStore'
 
 // 서버 시각 글자는 모양이 달라도(…Z / …+00:00) 같은 시각이면 같음
 const sameStamp = (a, b) => a === b || (a != null && b != null && Date.parse(a) === Date.parse(b))
@@ -263,12 +264,20 @@ export function useAutosave({ store, docId, measurements, categories, calibratio
         busy = false
       }
     }
+    // 끊긴 동안 쌓인 변경을 보낸 뒤 (lib/offlineStore.js): 그사이 다른 기기에서 고친 것도 받아 옴
+    const onSynced = (e) => {
+      if (!e.detail?.ids?.includes(docId)) return
+      last = 0
+      check()
+    }
     check()
     window.addEventListener('focus', check)
     document.addEventListener('visibilitychange', check)
+    window.addEventListener(SYNCED_EVENT, onSynced)
     return () => {
       window.removeEventListener('focus', check)
       document.removeEventListener('visibilitychange', check)
+      window.removeEventListener(SYNCED_EVENT, onSynced)
     }
   }, [cloud, active, store, docId, syncFromServer, applyRemote, waitPageSync])
 
