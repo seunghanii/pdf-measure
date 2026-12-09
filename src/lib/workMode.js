@@ -1,6 +1,6 @@
 // 도면 화면 작업 모드: 보기 · Equipment · 측정 · 마크업
 // 모드를 고르면 왼쪽 도구 줄과 오른쪽 목록이 그 일에 맞게 바뀜. 단축키로 도구를 고르면 모드도 따라감.
-// 마지막 모드는 이 브라우저에 기억 (pdf-measure:work-mode)
+// 도면을 열면 Equipment 모드로 시작 (START_MODE)
 
 export const MODES = [
   { id: 'view', label: '보기', hint: '선택·이동·글자 복사' },
@@ -9,7 +9,6 @@ export const MODES = [
   { id: 'markup', label: '마크업', hint: '형광펜·텍스트·펜·도형·화살표·사진' },
 ]
 
-const MODE_IDS = MODES.map((m) => m.id)
 
 // 어느 모드에서나 쓰는 도구
 export const BASIC_TOOL_IDS = ['select', 'pan', 'textcopy']
@@ -39,21 +38,5 @@ export const PANELS = [
   { id: 'markup', label: '마크업' },
 ]
 
-const KEY = 'pdf-measure:work-mode'
-
-export function loadMode() {
-  try {
-    const v = localStorage.getItem(KEY)
-    return MODE_IDS.includes(v) ? v : 'view'
-  } catch {
-    return 'view'
-  }
-}
-
-export function saveMode(mode) {
-  try {
-    localStorage.setItem(KEY, mode)
-  } catch {
-    // 저장 못 해도 동작에는 문제 없음
-  }
-}
+// 도면을 열 때의 모드: 늘 Equipment (예전엔 마지막 모드를 pdf-measure:work-mode 에 기억했음)
+export const START_MODE = 'equip'

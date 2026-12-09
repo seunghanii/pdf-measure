@@ -6,7 +6,7 @@ import { canCategorize, newCategoryId, nextCategoryColor, withCategory } from '.
 import { DEFAULT_BOX_OPACITY, FULL_CROP, MARKUP_STROKE, STROKE_TYPES, isCropped, isMarkup, rectOf, shapeOf, strokeOf } from '../lib/markup'
 import { ImageSource, freshImageIds, getImageBlob, isImageFile, newImageId, prepareImage, rememberImage } from '../lib/images'
 import { MARKUP_TOOL_IDS, TOOLS, toolForDigit } from '../lib/tools'
-import { BASIC_TOOL_IDS, loadMode, modeForTool, saveMode } from '../lib/workMode'
+import { BASIC_TOOL_IDS, START_MODE, modeForTool } from '../lib/workMode'
 import { toggleSnap } from '../lib/snapSetting'
 import { useAutosave } from '../lib/autosave'
 import { useDocIndex } from '../lib/indexer'
@@ -67,13 +67,13 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   // 페이지 편집 뒤 다시 그려질 때는 쓰던 도구 그대로
   const carried = useState(() => takePageEditCarry(doc.id))[0]
   // 작업 모드(보기·Equipment·측정·마크업): 왼쪽 도구 줄과 오른쪽 목록 탭을 정함. 단축키로 도구를 고르면 모드도 따라감
-  const [mode, setModeState] = useState(() => modeForTool(carried?.tool) ?? loadMode())
+  // 도면을 열면 늘 Equipment 모드로 시작 (측정·마크업 칸은 그 탭을 고를 때만 보임). 페이지 편집 뒤엔 쓰던 도구의 모드
+  const [mode, setModeState] = useState(() => modeForTool(carried?.tool) ?? START_MODE)
   const [tool, setTool] = useState(() => carried?.tool ?? (mode === 'measure' && saved?.calibration ? 'length' : 'select'))
   // 오른쪽 목록 탭: 모드를 바꾸면 그 탭으로 (보기 모드는 보던 탭 그대로)
   const [panel, setPanel] = useState(() => (mode === 'view' ? 'equip' : mode))
   const setMode = useCallback((m) => {
     setModeState(m)
-    saveMode(m)
     if (m !== 'view') setPanel(m)
   }, [])
   const toolMode = modeForTool(tool)
