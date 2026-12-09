@@ -235,6 +235,17 @@ function Session({ store, user, onLogout, onChangePassword }) {
   )
   // 관련 문서 종류 목록 바꾸기 (더하기·이름 바꾸기·빼기, 모든 도면 공통)
   const setDocRoles = useCallback((roles) => updateLibrary((lib) => ({ ...lib, docRoles: cleanRoles(roles) })), [updateLibrary])
+  // 도면 구분 기본값 (P&ID, Location …): 그 도면 Equipment 카드가 따로 안 정했으면 이 값 (lib/instrument.js cardRole)
+  const setDocType = useCallback(
+    (docId, role) =>
+      updateLibrary((lib) => {
+        const docTypes = { ...(lib.docTypes ?? {}) }
+        if (role) docTypes[docId] = role
+        else delete docTypes[docId]
+        return { ...lib, docTypes }
+      }),
+    [updateLibrary],
+  )
 
   const watchUpload = useCallback((upload, name) => {
     setUploading((u) => [...u, name])
@@ -903,6 +914,7 @@ function Session({ store, user, onLogout, onChangePassword }) {
           instKinds={instKinds}
           onAddKind={addKind}
           onSetDocRoles={setDocRoles}
+          onSetDocType={setDocType}
           sidebarOpen={sidebarOpen}
           notepadOpen={notepadOpen}
           setNotepadOpen={setNotepadOpen}

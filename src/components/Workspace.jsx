@@ -54,7 +54,7 @@ const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slic
 // boxPick: 이 도면에서 연결할 박스를 고르는 중 { from, memoId, target } (App 이 보관)
 // boxPickResult: 이 도면의 메모가 박스 고르기를 끝냄 { memoId, index, fresh, result: { link } | { cancelled } }
 // onStartBoxPick(요청), onFinishBoxPick(결과), onBoxPickApplied(): 다른(또는 같은) 도면 탭을 오가며 박스 고르기
-export default function Workspace({ doc, active, searchJump: rawSearchJump, onOpenLink, boxPick, boxPickResult, onStartBoxPick, onFinishBoxPick, onBoxPickApplied, library, onImportFile, onReviseDoc, pendingRevision, onPendingRevisionDone, onReplaceFile, onReloadDoc, sidebarOpen, setSidebarOpen, notepadOpen, setNotepadOpen, instKinds, onAddKind, onSetDocRoles }) {
+export default function Workspace({ doc, active, searchJump: rawSearchJump, onOpenLink, boxPick, boxPickResult, onStartBoxPick, onFinishBoxPick, onBoxPickApplied, library, onImportFile, onReviseDoc, pendingRevision, onPendingRevisionDone, onReplaceFile, onReloadDoc, sidebarOpen, setSidebarOpen, notepadOpen, setNotepadOpen, instKinds, onAddKind, onSetDocRoles, onSetDocType }) {
   const { pdfDoc, name: fileName } = doc
   const saved = doc.savedState
   const [pageNum, setPageNum] = useState(() => Math.min(saved?.pageNum ?? 1, pdfDoc.numPages))
@@ -1431,6 +1431,8 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
             otherDocs={otherDocs}
             allItems={measurements}
             docName={fileName}
+            onSetDocType={onSetDocType && ((role) => onSetDocType(doc.id, role))}
+            onSetDocRoles={onSetDocRoles}
           />
         </CardWindow>
       </Suspense>
@@ -1850,6 +1852,8 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
                 otherDocs={otherDocs}
                 allItems={measurements}
                 docName={fileName}
+                onSetDocType={onSetDocType && ((role) => onSetDocType(doc.id, role))}
+                onSetDocRoles={onSetDocRoles}
               />
             </Suspense>
           ))}
@@ -1885,6 +1889,8 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
                 otherDocs={otherDocs}
                 allItems={measurements}
                 docName={fileName}
+                onSetDocType={onSetDocType && ((role) => onSetDocType(doc.id, role))}
+                onSetDocRoles={onSetDocRoles}
               />
             </Suspense>
           )}

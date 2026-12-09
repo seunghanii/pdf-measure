@@ -59,8 +59,13 @@ export const doneDates = (done) => STEP_IDS.filter((id) => done?.[id]).map((id) 
 
 // 관련 문서 종류 기본 목록. 사용자가 고치면 library.docRoles 에 목록 전체를 저장(모든 도면 공통)
 // 목록에서 빼거나 이름을 바꿔도 이미 연결한 문서의 role 글은 그대로 남아 보임
-export const DOC_ROLES = ['Hook-up', '데이터시트', 'P&ID', '결선도', '기타']
+export const DOC_ROLES = ['Hook-up', '데이터시트', 'P&ID', 'Location', '결선도', '기타']
 export const docRoleList = (custom) => (Array.isArray(custom) ? custom : DOC_ROLES)
+
+// Equipment 카드가 놓인 도면의 구분 (P&ID, Location, 데이터시트 …). 같은 카드(카드 가져오기로 맞춘 카드)끼리
+// 관련 도면 목록에 이 구분으로 서로 보임. 카드 자체 값(m.docRole, 맞추지 않음 — 도면마다 다름)이 먼저,
+// 없으면 그 도면 기본값(library.docTypes[도면 id]). '' 는 "구분 없음"으로 정한 것 (기본값도 안 따름)
+export const cardRole = (role, docId, library) => role ?? library?.docTypes?.[docId] ?? ''
 
 export const KIND_PRESETS = ['FE', 'FT', 'LI', 'LS', 'LT', 'PDI', 'PDT', 'PI', 'PT', 'TI', 'TT', 'TW']
 
@@ -326,6 +331,7 @@ export function instRows(measurements) {
       docs: memoLinks(m).map((l) => (l.photo ? { photo: 1, name: l.name, page: 1, role: l.role ?? '' } : { id: l.id, name: l.name, page: l.page ?? 1, role: l.role ?? '' })),
       hidden: m.hidden ? 1 : 0,
       ...(m.sync ? { sync: m.sync } : {}), // 같은 카드 묶음 (lib/cardSync.js)
+      ...(typeof m.docRole === 'string' ? { role: m.docRole } : {}), // 이 카드의 도면 구분 (cardRole)
     })
     // 이슈 체크가 켜진 카드만: 열린 이슈 글 (홈 'Issue' 칸)
     const iss = issueSummary(i)

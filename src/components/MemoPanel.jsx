@@ -47,7 +47,7 @@ function loadBottomH() {
 // 띄워 두기: onPin 이 있으면 머리줄에 '띄워 두기' 단추 (이 카드를 도면 위에 남겨 두고 다른 카드를 또 열 수 있음).
 // float {x, y} 가 있으면 띄워 둔 카드: 그 자리(부모 기준 px)에 떠 있고 머리줄을 끌어 옮김(onMove), 누르면 맨 앞으로(onFront)
 // 새 창: onPopout(rect) 가 있으면 머리줄에 '새 창으로' 단추. popout 이면 새 창 안의 카드 (창 가득, onPopin 으로 도면 창에 되돌리기)
-export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, onDelete, onOpenLink, onPickLink, store, library, docId, onNotice, kinds, onAddKind, backlinks, tagReading, onReadTag, onPin, float, onMove, onFront, onPopout, popout, onPopin, syncMates, onImportCard, onUnlinkCard, otherDocs, allItems, docName }) {
+export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, onDelete, onOpenLink, onPickLink, store, library, docId, onNotice, kinds, onAddKind, backlinks, tagReading, onReadTag, onPin, float, onMove, onFront, onPopout, popout, onPopin, syncMates, onImportCard, onUnlinkCard, otherDocs, allItems, docName, onSetDocType, onSetDocRoles }) {
   // 예전(사진을 아래 칸에 모아 둔) 메모는 처음 열 때 사진을 글 끝으로 옮김
   const [migrated] = useState(() => migrateMemo(memo))
   const [initialText, setInitialText] = useState(() => migrated?.text ?? memo.text ?? '')
@@ -488,10 +488,21 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
       {/* 계기 카드 칸 (계기 카드일 때만) */}
       {memo.inst && <InstFields memo={memo} onChange={onChange} kinds={kinds} onAddKind={onAddKind} reading={tagReading} onReadTag={onReadTag && (() => onReadTag(true))} compact={bottom} />}
       {memo.inst && <IssueFields key={memo.id} memo={memo} onChange={onChange} compact={bottom} />}
-      {memo.sync && <SyncBar mates={syncMates ?? []} library={library} onOpen={onOpenLink} onUnlink={onUnlinkCard} />}
+      {memo.sync && <SyncBar count={syncMates?.length ?? 0} onUnlink={onUnlinkCard} />}
 
-      {/* 관련 도면 (여러 개) */}
-      <RelatedDocs memo={memo} library={library} onChange={onChange} onOpen={(l) => (l.photo ? openPhotoLink(l) : setPreviewing(l))} onPick={onPickLink} compact={bottom} />
+      {/* 관련 도면 (여러 개) + 같은 카드(카드 가져오기로 맞춘 카드)가 있는 도면 */}
+      <RelatedDocs
+        memo={memo}
+        library={library}
+        docId={docId}
+        mates={memo.sync ? syncMates : null}
+        onSetDocType={onSetDocType}
+        onSetDocRoles={onSetDocRoles}
+        onChange={onChange}
+        onOpen={(l) => (l.photo ? openPhotoLink(l) : setPreviewing(l))}
+        onPick={onPickLink}
+        compact={bottom}
+      />
       {backlinks?.length > 0 && <Backlinks links={backlinks} library={library} onOpen={onOpenLink} />}
 
       {/* 글과 사진 (같이 스크롤) */}
@@ -726,25 +737,15 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
   )
 }
 
-// 같은 카드 묶음: 함께 맞추는 다른 카드들 (누르면 그 카드로), 연결 끊기
-function SyncBar({ mates, library, onOpen, onUnlink }) {
+// 같은 카드 묶음 표시 + 연결 끊기 (같은 카드가 있는 도면은 아래 관련 도면 목록에 구분과 함께 보임)
+function SyncBar({ count, onUnlink }) {
   return (
-    <div className="flex flex-wrap items-center gap-1 border-b border-ink-100 bg-brand-50/60 px-3 py-1.5 text-xs">
+    <div className="flex flex-wrap items-center gap-1 border-b border-ink-100 bg-brand-50/60 px-3 py-1 text-xs">
       <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 text-brand-600" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />
       </svg>
-      <span className="mr-0.5 font-medium text-brand-700">{mates.length ? `같은 카드 ${mates.length}개와 맞춤` : '같은 카드와 맞춤'}</span>
-      {mates.map((x) => (
-        <button
-          key={`${x.docId}-${x.id}`}
-          onClick={() => onOpen?.({ id: x.docId, name: x.docName, page: x.page, item: x.id })}
-          title="그 카드로 가기"
-          className="max-w-44 truncate rounded-full bg-surface px-2 py-0.5 text-ink-700 ring-1 ring-ink-200 hover:bg-ink-100"
-        >
-          {x.here ? '이 도면' : (library?.aliases?.[x.docId] ?? x.docName)}
-          {x.page > 1 ? ` · ${x.page}쪽` : ''}
-        </button>
-      ))}
+      <span className="font-medium text-brand-700">{count ? `같은 카드 ${count}개와 맞춤` : '같은 카드와 맞춤'}</span>
+      <span className="text-ink-400">· 아래 관련 도면에 보여요</span>
       <button
         onClick={onUnlink}
         className="ml-auto rounded-md px-1.5 py-0.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
