@@ -947,7 +947,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
       setSelectedIds((s) => s.filter((id) => !del.has(id)))
       if (keep && gone.length) {
         const ids = gone.map((m) => m.id)
-        showUndo(gone.length === 1 ? `"${gone[0].name}" 항목을 지웠어요.` : `항목 ${gone.length}개를 지웠어요.`, () => restoreRef.current?.(ids))
+        showUndo(gone.length === 1 ? `"${gone[0].name}" 항목을 지웠어요.` : `항목 ${gone.length}개를 지웠어요.`, () => restoreRef.current?.(ids, { quiet: true }))
       }
     },
     [commit, showUndo],
@@ -1099,7 +1099,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
 
   // 휴지통에서 되살리기: 원래 자리(같은 페이지·좌표)로 돌아감
   const restoreItems = useCallback(
-    (ids) => {
+    (ids, { quiet = false } = {}) => {
       const set = new Set(ids)
       const back = trashRef.current.filter((t) => set.has(t.item.id)).map((t) => t.item)
       if (!back.length) return
@@ -1107,7 +1107,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
       const add = back.filter((m) => !have.has(m.id))
       setTrash((tr) => tr.filter((t) => !set.has(t.item.id)))
       if (add.length) commit((prev) => [...prev, ...add])
-      setNotice(`${back.length === 1 ? `"${back[0].name}" 항목을` : `항목 ${back.length}개를`} 되살렸어요.`)
+      if (!quiet) setNotice(`${back.length === 1 ? `"${back[0].name}" 항목을` : `항목 ${back.length}개를`} 되살렸어요.`)
     },
     [commit],
   )
