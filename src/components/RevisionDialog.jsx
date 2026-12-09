@@ -168,7 +168,7 @@ export default function RevisionDialog({ pdfDoc, store, docId, current, revision
       canClose={!busy}
       label={pick?.newPdf ? '개정판으로 바꾸기' : '도면 개정'}
       overlayProps={dropProps}
-      className="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-xl bg-surface shadow-2xl"
+      className="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-xl bg-surface shadow-xl"
     >
         <div className="border-b border-ink-100 px-5 py-4">
           <h2 className="text-lg font-bold text-ink-900">{pick?.newPdf ? '개정판으로 바꾸기' : '도면 개정'}</h2>
@@ -183,7 +183,7 @@ export default function RevisionDialog({ pdfDoc, store, docId, current, revision
               <div className="rounded-lg border border-ink-200 px-3 py-2.5">
                 <div className="text-xs text-ink-500">지금 판</div>
                 <div className="mt-0.5 flex items-center gap-2">
-                  <span className="shrink-0 rounded bg-brand-100 px-1.5 py-0.5 text-xs font-semibold text-brand-700">{current.label}</span>
+                  <span className="shrink-0 rounded-md bg-brand-100 px-1.5 py-0.5 text-xs font-semibold text-brand-700">{current.label}</span>
                   <span className="truncate text-sm text-ink-800" title={current.name}>
                     {current.name}
                   </span>
@@ -228,7 +228,7 @@ export default function RevisionDialog({ pdfDoc, store, docId, current, revision
                   <ul className="divide-y divide-ink-100 rounded-lg border border-ink-200">
                     {revisions.map((rv) => (
                       <li key={rv.key} className="flex items-center gap-2 px-3 py-2 text-sm">
-                        <span className="shrink-0 rounded bg-ink-100 px-1.5 py-0.5 text-xs font-medium text-ink-600">{rv.label}</span>
+                        <span className="shrink-0 rounded-md bg-ink-100 px-1.5 py-0.5 text-xs font-medium text-ink-600">{rv.label}</span>
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-ink-700" title={rv.name}>
                             {rv.name}

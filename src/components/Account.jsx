@@ -182,7 +182,7 @@ export function PasswordDialog({ recovery, onClose }) {
   }
 
   return (
-    <Dialog as="form" z="z-40" onClose={onClose} label={recovery ? '새 비밀번호 정하기' : '비밀번호 바꾸기'} panelProps={{ onSubmit: submit }} className="w-full max-w-sm rounded-xl bg-surface p-5 shadow-2xl">
+    <Dialog as="form" z="z-40" onClose={onClose} label={recovery ? '새 비밀번호 정하기' : '비밀번호 바꾸기'} panelProps={{ onSubmit: submit }} className="w-full max-w-sm rounded-xl bg-surface p-5 shadow-xl">
         <h2 className="text-lg font-bold">{recovery ? '새 비밀번호 정하기' : '비밀번호 바꾸기'}</h2>
         {done ? (
           <p className="mt-3 rounded-md bg-ok-50 px-3 py-2 text-sm text-ok-800">비밀번호를 바꿨어요.</p>

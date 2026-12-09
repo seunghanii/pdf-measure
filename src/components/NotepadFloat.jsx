@@ -68,7 +68,7 @@ export default function NotepadFloat({ store, open, setOpen, hideButton = false 
         <div
           ref={panelRef}
           style={size ? { width: size.w, height: size.h } : undefined}
-          className={`absolute bottom-[4.25rem] left-4 z-30 flex max-h-[calc(100%-5.25rem)] max-w-[calc(100%-2rem)] flex-col rounded-xl shadow-2xl ${size ? '' : 'h-[26rem] w-[22rem]'}`}
+          className={`absolute bottom-[4.25rem] left-4 z-30 flex max-h-[calc(100%-5.25rem)] max-w-[calc(100%-2rem)] flex-col rounded-xl shadow-xl ${size ? '' : 'h-[26rem] w-[22rem]'}`}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               e.stopPropagation()

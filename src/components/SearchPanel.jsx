@@ -173,7 +173,7 @@ export default function SearchPanel({ store, recent, library, onOpenHit, onOpenD
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-center bg-black/30 p-4 pt-[8vh]" onPointerDown={onClose}>
       <div
-        className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl"
+        className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-surface shadow-xl"
         onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 border-b border-ink-200 px-4 py-3">
@@ -210,7 +210,7 @@ export default function SearchPanel({ store, recent, library, onOpenHit, onOpenD
                         <Highlighted text={c.label} query={query} />
                         {c.hint && <span className="ml-2 text-xs text-ink-400">{c.hint}</span>}
                       </span>
-                      {c.keys && <kbd className="shrink-0 rounded bg-ink-100 px-1.5 font-sans text-[11px] text-ink-500">{c.keys}</kbd>}
+                      {c.keys && <kbd className="shrink-0 rounded-md bg-ink-100 px-1.5 font-sans text-[11px] text-ink-500">{c.keys}</kbd>}
                     </button>
                   </li>
                 ))}

@@ -108,8 +108,8 @@ function ContinueCards({ items, library, openIds, onOpen, onShowDocs }) {
                         </svg>
                       </div>
                     )}
-                    {isOpen && <span className="absolute top-2 left-2 rounded bg-brand-600 px-1.5 py-0.5 text-[11px] font-medium text-white">열려 있음</span>}
-                    {item.summary?.rev && <span className="absolute top-2 right-2 rounded bg-ink-800/80 px-1.5 py-0.5 text-[11px] font-medium text-white">{item.summary.rev}</span>}
+                    {isOpen && <span className="absolute top-2 left-2 rounded-md bg-brand-600 px-1.5 py-0.5 text-[11px] font-medium text-white">열려 있음</span>}
+                    {item.summary?.rev && <span className="absolute top-2 right-2 rounded-md bg-ink-800/80 px-1.5 py-0.5 text-[11px] font-medium text-white">{item.summary.rev}</span>}
                   </div>
                   <div className="min-w-0 px-3 py-2">
                     <div className="truncate text-sm font-medium text-ink-800 group-hover:text-brand-700">{displayName(library, item.id, item.name)}</div>

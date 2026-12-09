@@ -654,7 +654,7 @@ function DayPanel({ day, today, weekend, holiday, pub = [], onToggleHoliday, eve
         <ul className="mt-2 space-y-1">
           {pub.map((h) => (
             <li key={h.cc + h.name} className="flex items-center gap-1.5 text-sm">
-              <span className={`rounded px-1.5 text-[11px] font-semibold ${h.cc === 'SA' ? 'bg-danger-50 text-danger-600' : 'bg-ink-100 text-ink-600'}`}>{h.cc === 'SA' ? '사우디' : '한국'}</span>
+              <span className={`rounded-md px-1.5 text-[11px] font-semibold ${h.cc === 'SA' ? 'bg-danger-50 text-danger-600' : 'bg-ink-100 text-ink-600'}`}>{h.cc === 'SA' ? '사우디' : '한국'}</span>
               <span className={h.cc === 'SA' ? 'font-medium text-danger-600' : 'text-ink-700'}>{h.name}</span>
             </li>
           ))}

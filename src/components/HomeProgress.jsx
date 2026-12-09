@@ -85,7 +85,7 @@ export default function HomeProgress({ all, listRows, onPickGroup, onShowMissing
     )
   }
 
-  const seg = (on) => `rounded-[10px] px-3 py-1 text-sm font-medium transition-colors pointer-coarse:py-2 ${on ? 'bg-surface text-ink-900 shadow-xs' : 'text-ink-500 hover:text-ink-800'}`
+  const seg = (on) => `rounded-[10px] px-3 py-1 text-sm font-medium transition-colors pointer-coarse:py-2 ${on ? 'bg-raised text-ink-900 shadow-xs' : 'text-ink-500 hover:text-ink-800'}`
 
   if (!all.length)
     return (

@@ -110,7 +110,7 @@ export default function CardImport({ memo, docId, docName, items, otherDocs, lib
                             {r.page > 1 ? ` · ${r.page}쪽` : ''}
                           </span>
                         </span>
-                        {linked && <span className="shrink-0 rounded bg-ok-50 px-1.5 py-0.5 text-[11px] font-medium text-ok-700">이미 연결됨</span>}
+                        {linked && <span className="shrink-0 rounded-md bg-ok-50 px-1.5 py-0.5 text-[11px] font-medium text-ok-700">이미 연결됨</span>}
                       </button>
                     </li>
                   )

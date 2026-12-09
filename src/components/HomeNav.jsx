@@ -19,7 +19,7 @@ export default function HomeNav({ view, onView }) {
             title={v.label}
             className={[
               'flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:py-2.5 max-sm:px-2.5',
-              on ? 'bg-surface text-ink-900 shadow-xs' : 'text-ink-600 hover:bg-surface/70 hover:text-ink-900',
+              on ? 'bg-raised text-ink-900 shadow-xs' : 'text-ink-600 hover:bg-raised/60 hover:text-ink-900',
             ].join(' ')}
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

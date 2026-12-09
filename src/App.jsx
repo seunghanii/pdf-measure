@@ -836,7 +836,7 @@ function Session({ store, user, onLogout, onChangePassword }) {
               >
                 <SearchIcon />
                 <span className="hidden sm:inline">찾기</span>
-                <kbd className="hidden rounded bg-ink-100 px-1 font-sans text-[11px] text-ink-500 lg:inline">{MOD_KEY}K</kbd>
+                <kbd className="hidden rounded-md bg-ink-100 px-1 font-sans text-[11px] text-ink-500 lg:inline">{MOD_KEY}K</kbd>
               </button>
               <button
                 onClick={() => homeFileRef.current?.click()}

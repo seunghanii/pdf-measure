@@ -77,7 +77,7 @@ export default function RecentActivity({ list, library, onGo }) {
           </div>
         ) : (
           <>
-            <ul className="divide-y divide-ink-100 rounded-xl bg-surface shadow-sm max-h-80 overflow-y-auto overscroll-contain lg:max-h-[max(12rem,calc((100dvh-15rem)/2))]">
+            <ul className="divide-y divide-ink-100 rounded-xl bg-surface shadow-xs ring-1 ring-ink-200 max-h-80 overflow-y-auto overscroll-contain lg:max-h-[max(12rem,calc((100dvh-15rem)/2))]">
               {shown.map(({ doc, ev: raw }, i) => {
                 const ev = OLD_W[raw.w] ? { ...raw, w: OLD_W[raw.w] } : raw
                 const title = ev.cnt ? `${ev.w} ${ev.cnt}개` : ev.n || ev.w
@@ -89,7 +89,7 @@ export default function RecentActivity({ list, library, onGo }) {
                       title={`${displayName(library, doc.id, doc.name)} · ${ev.p}쪽 · ${new Date(ev.t).toLocaleString('ko-KR')}`}
                       className="flex w-full min-w-0 items-start gap-2.5 px-3 py-2 text-left hover:bg-brand-50/50"
                     >
-                      <span className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-xs font-medium ${ACTION_STYLE[ev.a] ?? ACTION_STYLE.edit}`}>
+                      <span className={`mt-0.5 shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ${ACTION_STYLE[ev.a] ?? ACTION_STYLE.edit}`}>
                         {ACTION_LABEL[ev.a] ?? ev.a}
                       </span>
                       <span className="min-w-0 flex-1">

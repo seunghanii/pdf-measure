@@ -815,7 +815,7 @@ export function MemoHelp() {
           {MEMO_HELP.map((row, i) => (
             <div key={i} className="mb-1 flex flex-wrap gap-1">
               {row.map((s) => (
-                <code key={s} className="rounded bg-ink-100 px-1.5 py-0.5 text-[11px] text-ink-700">
+                <code key={s} className="rounded-md bg-ink-100 px-1.5 py-0.5 text-[11px] text-ink-700">
                   {s}
                 </code>
               ))}

@@ -20,6 +20,8 @@
   --color-white: #ffffff;
   /* 카드·툴바·창 바탕. 밝게=흰색, 어둡게=짙은 흑연색 (bg-white 대신 bg-surface) */
   --color-surface: #ffffff;
+  /* 회색 칸(bg-ink-100) 안에서 고른 칸이 떠 보이는 바탕: 밝게=흰색, 어둡게=칸보다 밝은 회색 */
+  --color-raised: #ffffff;
   --color-black: #000000;
   --color-transparent: transparent;
   --color-current: currentColor;
@@ -28,7 +30,8 @@
   --color-ink-100: #eff1f5;
   --color-ink-200: #e2e5eb;
   --color-ink-300: #cbd0da;
-  --color-ink-400: #9aa1b1;
+  /* 400: 보조 글자에도 쓰여서 흰 바탕 대비 3:1 넘게 (전 #9aa1b1 은 2.6:1) */
+  --color-ink-400: #858c9d;
   --color-ink-500: #6b7385;
   --color-ink-600: #505869;
   --color-ink-700: #3b4252;
@@ -144,6 +147,15 @@
   }
   ::selection {
     background: var(--color-brand-200);
+  }
+  /* 기본 드롭다운: 윈도우 다크 모드에서도 바탕·글자색이 맞게 (클래스로 따로 주면 그게 이김) */
+  select {
+    background-color: var(--color-surface);
+    color: var(--color-ink-800);
+  }
+  /* 제목은 줄바꿈 때 한 글자만 남지 않게 */
+  h1, h2, h3 {
+    text-wrap: balance;
   }
 }
 
@@ -316,11 +328,12 @@
 html.dark {
   color-scheme: dark;
   --color-surface: #191c24;
+  --color-raised: #363c49;
   --color-ink-50: #1e222b;
   --color-ink-100: #232731;
   --color-ink-200: #2f3440;
   --color-ink-300: #3e4452;
-  --color-ink-400: #5d6576;
+  --color-ink-400: #6e7687;
   --color-ink-500: #878fa0;
   --color-ink-600: #a4abb9;
   --color-ink-700: #c0c5cf;
@@ -331,9 +344,10 @@ html.dark {
   --grid-line: rgb(255 255 255 / 0.035);
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35), 0 1px 3px rgb(0 0 0 / 0.2);
-  --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.45), 0 2px 4px -2px rgb(0 0 0 / 0.3);
-  --shadow-lg: 0 12px 28px -6px rgb(0 0 0 / 0.55), 0 4px 8px -4px rgb(0 0 0 / 0.35);
-  --shadow-xl: 0 20px 40px -8px rgb(0 0 0 / 0.6), 0 8px 16px -8px rgb(0 0 0 / 0.4);
+  /* 어두운 바탕에선 그림자가 안 보여서, 떠 있는 창(md 이상)은 옅은 테두리를 함께 그림 */
+  --shadow-md: 0 0 0 1px rgb(255 255 255 / 0.07), 0 4px 12px -2px rgb(0 0 0 / 0.45), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 0 0 1px rgb(255 255 255 / 0.08), 0 12px 28px -6px rgb(0 0 0 / 0.55), 0 4px 8px -4px rgb(0 0 0 / 0.35);
+  --shadow-xl: 0 0 0 1px rgb(255 255 255 / 0.09), 0 20px 40px -8px rgb(0 0 0 / 0.6), 0 8px 16px -8px rgb(0 0 0 / 0.4);
   --color-brand-50: color-mix(in srgb, #3c64f4 14%, #171a22);
   --color-brand-100: color-mix(in srgb, #3c64f4 22%, #171a22);
   --color-brand-200: color-mix(in srgb, #3c64f4 34%, #171a22);
@@ -396,16 +410,27 @@ html.dark {
   --color-danger-900: #fee2e2;
 }
 
+/*
+ * Tailwind 는 shadow-* 값을 빌드 때 클래스에 그대로 적어 넣어서, 위 --shadow-* 를 바꿔도 다크 모드에 안 먹음.
+ * 그래서 다크 모드 그림자는 클래스마다 직접 바꿔 끼움 (떠 있는 창은 옅은 테두리도 함께)
+ */
+html.dark :where(.shadow-xs) { --tw-shadow: 0 1px 2px rgb(0 0 0 / 0.3); }
+html.dark :where(.shadow-sm) { --tw-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 1px 3px rgb(0 0 0 / 0.2); }
+html.dark :where(.shadow-md) { --tw-shadow: 0 0 0 1px rgb(255 255 255 / 0.07), 0 4px 12px -2px rgb(0 0 0 / 0.45), 0 2px 4px -2px rgb(0 0 0 / 0.3); }
+html.dark :where(.shadow-lg) { --tw-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 12px 28px -6px rgb(0 0 0 / 0.55), 0 4px 8px -4px rgb(0 0 0 / 0.35); }
+html.dark :where(.shadow-xl) { --tw-shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 20px 40px -8px rgb(0 0 0 / 0.6), 0 8px 16px -8px rgb(0 0 0 / 0.4); }
+
 /* 늘 밝게 보여야 하는 곳: 도면 종이 위(마크업·입력 상자), 엑셀 표 */
 html.dark .theme-light {
   color-scheme: light;
   --grid-line: rgb(59 66 82 / 0.05);
   --color-surface: #ffffff;
+  --color-raised: #ffffff;
   --color-ink-50: #f7f8fa;
   --color-ink-100: #eff1f5;
   --color-ink-200: #e2e5eb;
   --color-ink-300: #cbd0da;
-  --color-ink-400: #9aa1b1;
+  --color-ink-400: #858c9d;
   --color-ink-500: #6b7385;
   --color-ink-600: #505869;
   --color-ink-700: #3b4252;

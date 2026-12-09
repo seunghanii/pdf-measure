@@ -29,7 +29,7 @@ export default function InstrumentPanel({
 }) {
   return (
     <div
-      className="fixed inset-x-2 top-16 bottom-2 z-40 flex flex-col md:absolute md:inset-x-auto md:top-14 md:bottom-3 md:left-3 md:z-20 md:w-[560px] md:max-w-[calc(100%-1.5rem)] overflow-hidden rounded-xl border border-ink-200 bg-surface shadow-2xl"
+      className="fixed inset-x-2 top-16 bottom-2 z-40 flex flex-col md:absolute md:inset-x-auto md:top-14 md:bottom-3 md:left-3 md:z-20 md:w-[560px] md:max-w-[calc(100%-1.5rem)] overflow-hidden rounded-xl border border-ink-200 bg-surface shadow-xl"
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation()
@@ -51,7 +51,7 @@ export default function InstrumentPanel({
             {label}
           </button>
         ))}
-        <button onClick={onClose} className="ml-auto rounded p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700" title="닫기 (Esc)" aria-label="닫기">
+        <button onClick={onClose} className="ml-auto rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700" title="닫기 (Esc)" aria-label="닫기">
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
@@ -113,7 +113,7 @@ function KindSelect({ value, kinds, onChange, onAddKind }) {
           }
         }}
         placeholder="예: FIC"
-        className="w-20 rounded border border-brand-400 px-1.5 py-0.5 text-xs font-semibold outline-none"
+        className="w-20 rounded-md border border-brand-400 px-1.5 py-0.5 text-xs font-semibold outline-none"
         aria-label="새 Type"
       />
     )
@@ -123,7 +123,7 @@ function KindSelect({ value, kinds, onChange, onAddKind }) {
       value={value || ''}
       label={value || '— 고르기'}
       onChange={(v) => (v === NEW_KIND ? setAdding(true) : onChange(v))}
-      className={`max-w-full rounded py-0.5 pr-6 pl-1.5 text-xs font-semibold ${value ? 'bg-transparent text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50' : 'bg-warn-50 text-warn-700 ring-1 ring-warn-200'}`}
+      className={`max-w-full rounded-md py-0.5 pr-6 pl-1.5 text-xs font-semibold ${value ? 'bg-transparent text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50' : 'bg-warn-50 text-warn-700 ring-1 ring-warn-200'}`}
       aria-label="Type 바꾸기"
       title="Type 고르기"
     >
@@ -150,7 +150,7 @@ function StatusSelect({ value, onChange }) {
       value={value}
       label={st.label}
       onChange={onChange}
-      className="rounded border-0 py-0.5 pr-6 pl-1.5 text-xs font-semibold text-white"
+      className="rounded-md border-0 py-0.5 pr-6 pl-1.5 text-xs font-semibold text-white"
       style={{ background: st.color }}
       aria-label="상태 바꾸기"
     >
@@ -289,7 +289,7 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
             className="min-w-0 flex-1 rounded-md border border-ink-300 px-2.5 py-1 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
             autoFocus
           />
-          <div className="flex shrink-0 rounded ring-1 ring-ink-300" role="group" aria-label="범위">
+          <div className="flex shrink-0 rounded-md ring-1 ring-ink-300" role="group" aria-label="범위">
             {[
               ['doc', '이 도면'],
               ['all', '모든 도면'],
@@ -377,12 +377,12 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
                     <td className="px-3 py-1.5 align-top">
                       <span className="font-semibold text-ink-800 tabular-nums">{r.tag || <span className="font-normal text-ink-400">(Tag. No 없음)</span>}</span>
                       {r.tag && dup.get(tagKey(r.tag)) > 1 && (
-                        <span className="ml-1 rounded bg-warn-50 px-1 text-[10px] font-semibold text-warn-700" title="같은 Tag. No 의 Equipment 가 여러 개 있어요">
+                        <span className="ml-1 rounded-md bg-warn-50 px-1 text-[10px] font-semibold text-warn-700" title="같은 Tag. No 의 Equipment 가 여러 개 있어요">
                           중복
                         </span>
                       )}
                       {r.issue ? (
-                        <span className="ml-1 rounded bg-danger-600 px-1 text-[10px] font-semibold text-white" title={(r.iss ?? []).map((x) => `· ${x.t}`).join('\n') || '이슈 체크'}>
+                        <span className="ml-1 rounded-md bg-danger-600 px-1 text-[10px] font-semibold text-white" title={(r.iss ?? []).map((x) => `· ${x.t}`).join('\n') || '이슈 체크'}>
                           Issue {r.iss?.length || ''}
                         </span>
                       ) : null}
@@ -409,7 +409,7 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
                       {here ? (
                         <StatusSelect value={r.status} onChange={(v) => onSetStatus(r.id, v)} />
                       ) : (
-                        <span className="rounded px-1.5 py-0.5 text-xs font-semibold text-white" style={{ background: statusOf(r.status).color }}>
+                        <span className="rounded-md px-1.5 py-0.5 text-xs font-semibold text-white" style={{ background: statusOf(r.status).color }}>
                           {statusOf(r.status).label}
                         </span>
                       )}

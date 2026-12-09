@@ -115,8 +115,8 @@ export default function DocPreview({ store, link, alias, onOpen, onClose }) {
       loadingText={error || '도면 불러오는 중…'}
       title={
         <span>
-          {link.role && <span className="mr-1.5 rounded bg-white/20 px-1.5 py-px text-xs font-semibold">{link.role}</span>}
-          {link.item && link.itemName && <span className="mr-1.5 rounded bg-warn-400/30 px-1.5 py-px text-xs font-semibold">{link.itemName}</span>}
+          {link.role && <span className="mr-1.5 rounded-md bg-white/20 px-1.5 py-px text-xs font-semibold">{link.role}</span>}
+          {link.item && link.itemName && <span className="mr-1.5 rounded-md bg-warn-400/30 px-1.5 py-px text-xs font-semibold">{link.itemName}</span>}
           {alias || link.name}
           {alias && <span className="ml-2 text-xs text-white/50">{link.name}</span>}
           {pages > 0 && <span className="ml-2 text-white/60 tabular-nums">{index + 1} / {pages}쪽</span>}

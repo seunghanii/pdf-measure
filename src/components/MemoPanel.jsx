@@ -326,7 +326,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
               ? { width: size.w, height: size.h }
               : undefined
       }
-      className={`absolute z-20 flex min-w-0 flex-col overflow-hidden rounded-xl border border-ink-200 bg-surface shadow-2xl ${
+      className={`absolute z-20 flex min-w-0 flex-col overflow-hidden rounded-xl border border-ink-200 bg-surface shadow-xl ${
         float
           ? `max-w-[calc(100%-1.5rem)] ${size ? '' : 'w-[400px]'}`
           : bottom
@@ -372,12 +372,12 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
         <input
           value={memo.name}
           onChange={(e) => onChange({ name: e.target.value })}
-          className="min-w-0 flex-1 rounded px-1 py-0.5 text-sm font-semibold text-ink-800 hover:bg-ink-50 focus:bg-surface focus:outline focus:outline-brand-300"
+          className="min-w-0 flex-1 rounded-md px-1 py-0.5 text-sm font-semibold text-ink-800 hover:bg-ink-50 focus:bg-surface focus:outline focus:outline-brand-300"
           aria-label="메모 이름"
         />
         <button
           onClick={toggleInst}
-          className={`flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-xs font-medium ${memo.inst ? 'text-ink-400 hover:bg-ink-100 hover:text-ink-700' : 'text-brand-700 hover:bg-brand-50'}`}
+          className={`flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium ${memo.inst ? 'text-ink-400 hover:bg-ink-100 hover:text-ink-700' : 'text-brand-700 hover:bg-brand-50'}`}
           title={memo.inst ? 'Equipment 정보 칸 빼기 (글·사진·연결은 남아요)' : 'Tag. No·Type·상태 칸이 있는 Equipment 박스로 바꾸기'}
         >
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -392,7 +392,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
               flush()
               onPin(panelRef.current?.getBoundingClientRect(), panelRef.current?.parentElement?.getBoundingClientRect())
             }}
-            className="rounded p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+            className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
             title="띄워 두기: 이 카드를 도면 위에 남겨 두고 다른 카드를 또 열어요 (여러 개 가능)"
             aria-label="띄워 두기"
           >
@@ -404,7 +404,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
         {!float && (
         <button
           onClick={() => setMemoDock(bottom ? 'right' : 'bottom')}
-          className="rounded p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+          className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
           title={bottom ? '메모장을 오른쪽에 놓기 (모든 메모에 적용)' : '메모장을 아래에 길게 놓기 (모든 메모에 적용)'}
           aria-label={bottom ? '오른쪽에 놓기' : '아래에 놓기'}
         >
@@ -423,7 +423,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
           )}
         </button>
         )}
-        <button onClick={onClose} className="rounded p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700" title="닫기 (Esc)">
+        <button onClick={onClose} className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700" title="닫기 (Esc)">
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
@@ -502,7 +502,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
             </span>
             . <b className="font-semibold">카드 가져오기</b>로 내용을 가져와 연결할 수 있어요.
           </span>
-          <button onClick={() => setDupHidden(tagK)} className="shrink-0 rounded p-0.5 text-brand-500 hover:bg-brand-100 hover:text-brand-800" aria-label="안내 닫기" title="안내 닫기">
+          <button onClick={() => setDupHidden(tagK)} className="shrink-0 rounded-md p-0.5 text-brand-500 hover:bg-brand-100 hover:text-brand-800" aria-label="안내 닫기" title="안내 닫기">
             <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
@@ -585,7 +585,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
           </button>
         )}
         <MemoHelp />
-        <button onClick={onDelete} className="ml-auto shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs text-danger-500 hover:bg-danger-50">
+        <button onClick={onDelete} className="ml-auto shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-xs text-danger-500 hover:bg-danger-50">
           박스 삭제
         </button>
       </div>
@@ -669,7 +669,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
           onClose={() => setPhotoLink(null)}
           title={
             <span>
-              {photoLink.role && <span className="mr-1.5 rounded bg-surface/20 px-1.5 py-px text-xs font-semibold">{photoLink.role}</span>}
+              {photoLink.role && <span className="mr-1.5 rounded-md bg-surface/20 px-1.5 py-px text-xs font-semibold">{photoLink.role}</span>}
               {photoLink.name || '사진'}
             </span>
           }
@@ -712,7 +712,7 @@ function SyncBar({ mates, library, onOpen, onUnlink }) {
       ))}
       <button
         onClick={onUnlink}
-        className="ml-auto rounded px-1.5 py-0.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+        className="ml-auto rounded-md px-1.5 py-0.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
         title="이 카드만 맞추기에서 빼기 (내용은 그대로, 다른 카드들은 계속 서로 맞춰요)"
       >
         연결 끊기

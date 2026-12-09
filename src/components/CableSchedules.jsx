@@ -69,7 +69,7 @@ function CableView({ store, entry, tag, onUpdate, onRemove }) {
           <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 shrink-0 text-ink-500 transition-transform ${open ? '' : '-rotate-90'}`} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
             <path d="M6 9l6 6 6-6" />
           </svg>
-          <span className="shrink-0 rounded bg-brand-600 px-1 text-[10px] font-semibold text-white">Cable</span>
+          <span className="shrink-0 rounded-md bg-brand-600 px-1 text-[10px] font-semibold text-white">Cable</span>
           <span className="min-w-0 truncate" title={item?.name}>
             {item ? item.name : '지운 cable schedule'}
           </span>
@@ -78,7 +78,7 @@ function CableView({ store, entry, tag, onUpdate, onRemove }) {
           <select
             value={sheet?.sheet ?? ''}
             onChange={(e) => onUpdate({ sheet: e.target.value, picks: undefined })}
-            className="max-w-36 rounded border border-ink-200 bg-surface px-1 py-0.5 text-xs text-ink-700"
+            className="max-w-36 rounded-md border border-ink-200 bg-surface px-1 py-0.5 text-xs text-ink-700"
             aria-label="시트 고르기"
             title="시트 고르기"
           >
@@ -95,13 +95,13 @@ function CableView({ store, entry, tag, onUpdate, onRemove }) {
           {sheet && count > 0 && (
             <button
               onClick={() => onUpdate({ all: entry.all ? undefined : true })}
-              className="rounded px-1.5 py-0.5 text-ink-600 ring-1 ring-ink-200 hover:bg-surface"
+              className="rounded-md px-1.5 py-0.5 text-ink-600 ring-1 ring-ink-200 hover:bg-surface"
               title={entry.all ? `${tag} 가 든 줄만 보기` : '이 시트 전체 줄 보기'}
             >
               {entry.all ? '이 계기만' : '전체 보기'}
             </button>
           )}
-          <button onClick={onRemove} className="rounded p-1 text-ink-400 hover:bg-danger-50 hover:text-danger-600" title="이 카드에서 빼기 (파일은 목록에 남아요)" aria-label="cable schedule 빼기">
+          <button onClick={onRemove} className="rounded-md p-1 text-ink-400 hover:bg-danger-50 hover:text-danger-600" title="이 카드에서 빼기 (파일은 목록에 남아요)" aria-label="cable schedule 빼기">
             <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>

@@ -2,7 +2,7 @@
 
 이 앱의 화면 규칙입니다. [awesome-design-md](https://github.com/VoltAgent/awesome-design-md)의 DESIGN.md 형식을 따랐고,
 Linear·Figma 견본처럼 "도구는 조용하게, 도면이 주인공"을 목표로 합니다.
-화면 점검은 `.claude/skills/web-design-guidelines`(Vercel Web Interface Guidelines)로 합니다.
+화면 점검은 `.claude/skills/web-design-guidelines`(Vercel Web Interface Guidelines)와 [taste-skill](https://github.com/Leonxlnx/taste-skill)의 "한 가지 체계"(버튼·카드·둥글기·고르기 칸을 한 모양으로) 규칙으로 합니다.
 
 ## 원칙
 
@@ -22,6 +22,7 @@ Tailwind 기본 색은 꺼 두었습니다(`--color-*: initial`). 아래 이름�
 | `snap` | `600 #db2777` | 자석 켜짐 |
 | `ok` / `warn` / `danger` | `600` | 저장됨 / 주의 / 삭제·오류 |
 | `desk` | `#e4e7ed` | 도면 뒤 바탕 |
+| `surface` / `raised` | 흰색 (다크: `#191c24` / `#363c49`) | 카드·툴바 바탕 / 회색 칸(`bg-ink-100`) 안에서 고른 칸 |
 
 도면 위에 그리는 측정·마크업 색(`lib/markup.js`, `lib/measure.js`, `lib/memo.js`)은 사용자가 고른 데이터라 토큰과 별개입니다.
 측정 분류 색(`lib/categories.js` `CATEGORY_COLORS`)도 데이터 색이지만, 파랑·주황·분홍과 헷갈리지 않도록 청록·보라·갈색·빨강 계열만 둡니다.
@@ -38,9 +39,13 @@ Tailwind 기본 색은 꺼 두었습니다(`--color-*: initial`). 아래 이름�
 
 ## 모양
 
-- 둥글기: 버튼 `rounded-lg`, 도구 묶음 안 버튼 `rounded-[10px]`, 카드·창 `rounded-xl`.
-- 도구 묶음: `rounded-xl bg-ink-100 p-0.5` 안에 버튼. 고른 도구는 `bg-brand-600 text-white`, 기준 길이는 `bg-ref-500`.
-- 카드: `bg-white ring-1 ring-ink-200 shadow-xs`. 큰 그림자는 떠 있는 창(대화상자, 메모장)에만.
+- **둥글기는 다섯 단계만**: `rounded-md`(입력 칸·작은 칩) · `rounded-lg`(버튼) · `rounded-[10px]`(회색 칸 안 버튼) · `rounded-xl`(카드·칸 묶음) · `rounded-2xl`(큰 창), 동그란 칩은 `rounded-full`. 꾸밈 없는 `rounded`(4px)는 쓰지 않습니다.
+- **그림자는 `xs`~`xl`만** (`shadow-2xl`, 꾸밈 없는 `shadow` 안 씀). 다크 모드 그림자는 `index.css` 에서 클래스마다 바꿔 끼우고, `md` 이상은 옅은 테두리가 같이 그려집니다(Tailwind 가 그림자 값을 빌드 때 적어 넣어서 `--shadow-*` 만 바꾸면 안 먹음).
+- **고르기 칸(세그먼트) 하나의 모양**: 바깥 `rounded-xl bg-ink-100 p-0.5`, 고른 칸 `bg-raised text-ink-900 shadow-xs`, 나머지 `text-ink-500 hover:bg-raised/60`. 홈 화면 고르기·작업 모드·오른쪽 목록 탭·Equipment 탭·단위 모두 같음. 진한 파랑 채움은 **지금 고른 도구**(왼쪽 도구 줄)와 주 버튼에만.
+- **툴바는 아이콘만**: 개정·PDF 내보내기·맞춤·되돌리기도 글씨 없이 아이콘 + `data-tip` 이름표(`ToolTip.jsx`) + `aria-label`. 개정판 이름(Rev.C 등)만 아이콘 옆에 작게.
+- 보조 글자 `text-ink-400` 은 흰 바탕 대비 3:1 넘게 맞춰 둠. 빈 목록 안내 같은 읽어야 하는 글은 `text-ink-500`.
+- 고른 도구(왼쪽 도구 줄)는 `bg-brand-600 text-white`, 기준 길이는 `bg-ref-500`.
+- 카드: `bg-surface ring-1 ring-ink-200 shadow-xs` (목록 카드도 같은 모양, 다크 모드에서 테두리가 보이게). 큰 그림자는 떠 있는 창(대화상자, 메모장)에만.
 - 홈 바탕: `.bg-grid`(옅은 모눈, 도면 용지 느낌).
 - 숫자: `tabular-nums`.
 
