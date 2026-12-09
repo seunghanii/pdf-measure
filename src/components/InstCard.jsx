@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { INST_LABELS, INST_STATUSES, DEFAULT_STATUS, doneDates, donePatch, fmtDay, instDone, listDiff, memoLinks, linksPatch, normTag, tagPatch } from '../lib/instrument'
+import { INST_LABELS, INST_STATUSES, DEFAULT_STATUS, doneDates, donePatch, fmtDay, instDone, listDiff, memoLinks, linksPatch, normTag, tagPatch, cardRole, docRoleList } from '../lib/instrument'
 import { useInstList } from '../lib/instList'
 import { useWin } from '../lib/win'
 import { convertTyped, hasHangul } from '../lib/hangulKeys'
@@ -435,17 +435,77 @@ export function StatusPicker({ done, onChange, className = '' }) {
 // onPick(index): 고르기 창 열기 (index 없으면 새로 추가)
 // compact: 메모장을 아래에 길게 놓았을 때, 연결을 가로로 이어 붙여 줄 수를 줄임
 // 2개 이상이면 끌어서 순서 바꾸기 (왼쪽 ⋮⋮ 손잡이: 터치도 바로, 마우스는 줄 어디든 끌기)
-export function RelatedDocs({ memo, library, onChange, onOpen, onPick, compact = false }) {
+// mates: 같은 카드(카드 가져오기로 맞춘 카드) 목록 (lib/cardSync.js groupMates). 손으로 연결하지 않아도 그 도면이 구분과 함께 맨 위에 보임.
+//   손으로 해 둔 연결이 같은 카드(또는 그 도면, 이 카드 자신)를 가리키면 겹치므로 화면에서만 숨김 (데이터는 그대로, 연결 끊으면 다시 보임)
+// docId·onSetDocType·onSetDocRoles: Equipment 카드의 '이 도면' 구분 고르기 (DocRolePicker)
+export function RelatedDocs({ memo, library, docId, mates, onSetDocType, onSetDocRoles, onChange, onOpen, onPick, compact = false }) {
   const links = memoLinks(memo)
+  const mateItems = new Set((mates ?? []).map((x) => x.id))
+  const mateDocs = new Set((mates ?? []).map((x) => x.docId))
+  // 같은 카드와 겹치는 손 연결: 그 구분(role)은 같은 카드 줄에 대신 보여 줌
+  const dupRole = new Map()
+  const shown = []
+  links.forEach((l, i) => {
+    const dup = mates && !l.photo && (l.item ? mateItems.has(l.item) || l.item === memo.id : mateDocs.has(l.id) || l.id === docId)
+    if (!dup) return shown.push(i)
+    const key = l.item ?? l.id
+    if (l.role && !dupRole.has(key)) dupRole.set(key, l.role)
+  })
   const remove = (i) => onChange(linksPatch(links.filter((_, k) => k !== i)))
-  const keys = links.map((_, i) => String(i))
-  const reorder = useDragReorder(keys, (order) => onChange(linksPatch(order.map((k) => links[Number(k)]))), { axis: compact ? 'x' : 'y' })
-  const canMove = links.length > 1
+  const keys = shown.map(String)
+  const reorder = useDragReorder(
+    keys,
+    // 숨긴 연결은 순서 바꾸기에서 빠지므로 뒤에 그대로 붙임
+    (order) => onChange(linksPatch([...order.map((k) => links[Number(k)]), ...links.filter((_, i) => !shown.includes(i))])),
+    { axis: compact ? 'x' : 'y' },
+  )
+  const canMove = shown.length > 1
+  const mateRows = (mates ?? []).map((x) => ({ ...x, role: cardRole(x.role, x.docId, library) || dupRole.get(x.id) || dupRole.get(x.docId) || '' }))
+  const any = shown.length > 0 || mateRows.length > 0
   return (
     <div className={`border-b border-ink-100 px-3 py-1.5 text-xs ${compact ? 'flex flex-wrap items-center gap-x-3 gap-y-1' : ''}`}>
-      {links.length > 0 && (
+      {memo.inst && <DocRolePicker memo={memo} docId={docId} library={library} onChange={onChange} onSetDocType={onSetDocType} onSetDocRoles={onSetDocRoles} compact={compact} />}
+      {any && (
         <ul className={compact ? 'contents' : 'mb-1 flex flex-col gap-1'}>
-          {links.map((l, i) => {
+          {mateRows.map((x) => (
+            <li key={`mate-${x.docId}-${x.id}`} className={`flex items-center gap-1.5 ${compact ? 'max-w-full min-w-0 sm:max-w-[28rem]' : ''}`}>
+              <button
+                onClick={() => onOpen({ id: x.docId, name: x.docName, page: x.page, item: x.id, itemName: x.tag, role: x.role, rect: x.rect })}
+                className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md bg-brand-50 px-2 py-1 text-left text-brand-700 hover:bg-brand-100"
+                title="같은 카드가 있는 도면 미리보기 (카드 가져오기로 맞춘 카드라 따로 연결하지 않아도 보여요)"
+              >
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 text-brand-600" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-label="같은 카드">
+                  <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />
+                </svg>
+                {x.role ? (
+                  <span className="shrink-0 rounded-md bg-surface px-1.5 py-px text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200">{x.role}</span>
+                ) : (
+                  <span className="shrink-0 rounded-md px-1.5 py-px text-[11px] text-ink-400 ring-1 ring-ink-200" title="그 카드에서 '이 도면' 구분을 고르면 여기 보여요">
+                    구분 없음
+                  </span>
+                )}
+                {x.here ? (
+                  <span className="truncate font-medium">이 도면</span>
+                ) : library?.aliases?.[x.docId] ? (
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{library.aliases[x.docId]}</span>
+                    <span className="block truncate text-[11px] text-ink-400" title={x.docName}>
+                      {x.docName}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="truncate font-medium">{x.docName}</span>
+                )}
+                {x.page > 1 && <span className="shrink-0 text-brand-500">{x.page}쪽</span>}
+                <svg viewBox="0 0 24 24" className="ml-auto h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </li>
+          ))}
+          {shown.map((i) => {
+            const l = links[i]
             const mark = reorder.markOf(String(i))
             return (
             <li
@@ -539,8 +599,84 @@ export function RelatedDocs({ memo, library, onChange, onOpen, onPick, compact =
         <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />
         </svg>
-        {links.length ? '관련 도면 더 연결' : '관련 도면 연결'}
+        {any ? '관련 도면 더 연결' : '관련 도면 연결'}
       </button>
+    </div>
+  )
+}
+
+// Equipment 카드가 놓인 이 도면의 구분 (P&ID, Location …). 같은 카드의 관련 도면 목록에 이 이름으로 보임.
+// 처음 고르면 이 도면 기본값(library.docTypes)이 되어 이 도면의 다른 카드도 따름. 기본값과 다르게 고르면 이 카드만.
+// 고른 것을 다시 누르면 이 카드는 '구분 없음'
+function DocRolePicker({ memo, docId, library, onChange, onSetDocType, onSetDocRoles, compact }) {
+  const roles = docRoleList(library?.docRoles)
+  const base = library?.docTypes?.[docId] ?? ''
+  const mine = cardRole(memo.docRole, docId, library)
+  const [adding, setAdding] = useState(false)
+  const options = mine && !roles.includes(mine) ? [...roles, mine] : roles
+  const pick = (r) => {
+    if (r === mine) return onChange({ docRole: '' })
+    if (!base && onSetDocType) {
+      onSetDocType(r)
+      if (memo.docRole !== undefined) onChange({ docRole: undefined })
+    } else if (r === base) onChange({ docRole: undefined })
+    else onChange({ docRole: r })
+  }
+  const add = (value) => {
+    setAdding(false)
+    const name = value.trim().slice(0, 30)
+    if (!name) return
+    if (!roles.includes(name)) onSetDocRoles?.([...roles, name])
+    if (name !== mine) pick(name)
+  }
+  return (
+    <div className={`flex flex-wrap items-center gap-1 ${compact ? '' : 'mb-1.5'}`} role="group" aria-label="이 도면 구분">
+      <span
+        className="mr-0.5 text-[11px] font-semibold text-ink-500"
+        title="이 카드가 있는 도면이 무엇인지 (같은 카드를 가져온 다른 도면의 관련 도면 목록에 이 이름으로 보여요)"
+      >
+        이 도면
+      </span>
+      {options.map((r) => {
+        const on = r === mine
+        return (
+          <button
+            key={r}
+            type="button"
+            aria-pressed={on}
+            onClick={() => pick(r)}
+            title={on ? '다시 누르면 이 카드는 구분 없음' : base ? (r === base ? '이 도면 기본 구분으로' : '이 카드만 이 구분으로') : '이 도면 구분으로 (이 도면의 다른 카드도 따라요)'}
+            className={`rounded-full px-2 py-px text-[11px] font-medium ${on ? 'bg-ink-800 text-surface' : 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-100'}`}
+          >
+            {r}
+          </button>
+        )
+      })}
+      {onSetDocRoles &&
+        (adding ? (
+          <input
+            autoFocus
+            maxLength={30}
+            size={8}
+            placeholder="새 구분"
+            aria-label="새 구분 이름"
+            onBlur={(e) => add(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                e.currentTarget.blur()
+              } else if (e.key === 'Escape') {
+                e.stopPropagation()
+                setAdding(false)
+              }
+            }}
+            className="rounded-full border border-ink-200 bg-surface px-2 py-px text-[11px] text-ink-800 outline-none focus:border-brand-500"
+          />
+        ) : (
+          <button type="button" onClick={() => setAdding(true)} className="rounded-full px-1.5 py-px text-[11px] text-ink-400 hover:bg-ink-100 hover:text-ink-700" title="구분 더하기 (모든 도면 공통)">
+            +
+          </button>
+        ))}
     </div>
   )
 }

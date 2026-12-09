@@ -136,7 +136,8 @@ export default function CardImport({ memo, docId, docName, items, otherDocs, lib
           </div>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-ink-600">
             <li>Tag·Description·Type·상태·완료 날짜·이슈, 글·사진, 엑셀, Cable, 관련 도면을 가져와요.</li>
-            <li>박스 자리·크기·이름과 이름표는 도면마다 따로예요.</li>
+            <li>박스 자리·크기·이름, 이름표, '이 도면' 구분(P&amp;ID·Location …)은 도면마다 따로예요.</li>
+            <li>연결하면 두 도면이 서로의 관련 도면 목록에 구분과 함께 보여요.</li>
             {hasContent && <li className="font-medium text-warn-700">지금 이 카드에 적은 내용은 가져온 내용으로 바뀌어요. (Ctrl+Z 로 되돌릴 수 있어요)</li>}
           </ul>
           {error && <p className="mt-2 text-xs text-danger-600">{error}</p>}

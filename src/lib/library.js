@@ -1,6 +1,6 @@
 // 홈 화면의 폴더 정보: 폴더 목록과 "어떤 도면이 어느 폴더에 있는지".
 // 도면의 측정값(state)과 따로 보관해서, 폴더를 바꿔도 측정값은 건드리지 않습니다.
-// { folders: [{ id, name, color, parent? }], assign: { [도면 id]: 폴더 id }, aliases: { [도면 id]: 별명 }, kinds: [사용자가 더한 계기 종류], docRoles?: [관련 문서 종류 목록, 없으면 기본] }
+// { folders: [{ id, name, color, parent? }], assign: { [도면 id]: 폴더 id }, aliases: { [도면 id]: 별명 }, kinds: [사용자가 더한 계기 종류], docRoles?: [관련 문서 종류 목록, 없으면 기본], docTypes?: { [도면 id]: 그 도면 구분(P&ID 등, Equipment 카드 기본값) } }
 // 별명은 홈·탭에 짧게 보일 이름. 원래 파일 이름(name)은 그대로 두고 따로 둡니다.
 // parent: 하위 폴더일 때 상위 폴더 id (없으면 맨 위). 예전 폴더는 parent 가 없어 그대로 맨 위에 보입니다.
 // trash: 휴지통에 넣은 도면 { [도면 id]: { at, name } } (lib/trash.js)
@@ -67,6 +67,9 @@ export function normalizeLibrary(lib) {
   const kinds = Array.isArray(lib?.kinds) ? [...new Set(lib.kinds.filter((k) => typeof k === 'string' && k.trim()).map((k) => k.trim().toUpperCase()))] : []
   const out = { folders, assign, aliases, kinds, trash: normalizeDocTrash(lib?.trash), ...normalizeRevMaps(lib) }
   if (Array.isArray(lib?.docRoles)) out.docRoles = cleanRoles(lib.docRoles)
+  const docTypes = {}
+  for (const [doc, role] of Object.entries(lib?.docTypes ?? {})) if (typeof role === 'string' && role.trim()) docTypes[doc] = role.trim().slice(0, 30)
+  if (Object.keys(docTypes).length) out.docTypes = docTypes
   return out
 }
 
@@ -231,6 +234,9 @@ export function mergeLibrary(target, source, docIds) {
   const merged = { folders, assign, aliases, kinds, trash, revOf, revCur }
   const docRoles = target.docRoles ?? source.docRoles
   if (docRoles) merged.docRoles = docRoles
+  const docTypes = { ...(target.docTypes ?? {}) }
+  for (const id of docIds) if (source.docTypes?.[id] && !docTypes[id]) docTypes[id] = source.docTypes[id]
+  if (Object.keys(docTypes).length) merged.docTypes = docTypes
   return merged
 }
 

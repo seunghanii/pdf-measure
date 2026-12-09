@@ -4,13 +4,13 @@
 //   열린 탭(같은 창)은 화면 상태를 바로 고치고(그 탭 자동 저장이 서버에 올림), 안 열린 도면은 서버(또는 이 브라우저) 상태를 받아 고쳐 저장.
 //   다른 기기에서 같은 도면을 열어 두었으면 그쪽 자동 저장이 항목별로 합침 (lib/stateMerge.js).
 // - 맞추는 것: Equipment 정보(Tag·Description·Type·상태·완료 날짜·이슈), 글·사진, 엑셀 첨부, Cable, 관련 도면, 박스 색(상태 색).
-//   맞추지 않는 것: 박스 자리·크기·쪽, 박스 이름, 이름표(inst.label), 숨김, 분류 — 도면마다 다른 것들.
+//   맞추지 않는 것: 박스 자리·크기·쪽, 박스 이름, 이름표(inst.label), 숨김, 분류, 도면 구분(docRole) — 도면마다 다른 것들.
 // - 사진·엑셀 파일은 원래 도면 하나에 속해 있어 그 도면 정리 때 지워질 수 있으므로,
 //   묶음 카드의 파일은 주인을 SYNC_DOC 으로 바꿔 어느 도면 정리에도 걸리지 않게 함 (같은 id 를 여러 도면이 같이 씀).
 import { memoPhotoIds } from './memo'
 import { memoFileIds } from './excel'
 import { memoLinkPhotoIds } from './instrument'
-import { normalizeActivity, trackActivity } from './activity'
+import { itemRect, normalizeActivity, trackActivity } from './activity'
 import { isDefaultName } from './categories'
 
 export const SYNC_DOC = '__sync__'
@@ -77,20 +77,20 @@ export function rememberMember(group, docId) {
   known.get(group).add(docId)
 }
 
-// 같은 묶음 카드들 [{ docId, docName, id, page, tag, here }] (휴지통 도면 뺀 요약 rows + 이 도면 항목)
+// 같은 묶음 카드들 [{ docId, docName, id, page, tag, role, rect, here }] (role: 카드 자체 도면 구분, 없으면 undefined → cardRole 로 도면 기본값) (휴지통 도면 뺀 요약 rows + 이 도면 항목)
 export function groupMates(group, { docId, docName, items, rows }) {
   if (!group) return []
   const out = []
-  for (const m of items ?? []) if (m.type === 'memo' && m.sync === group) out.push({ docId, docName, id: m.id, page: m.page ?? 1, tag: m.inst?.tag ?? '', here: true })
+  for (const m of items ?? []) if (m.type === 'memo' && m.sync === group) out.push({ docId, docName, id: m.id, page: m.page ?? 1, tag: m.inst?.tag ?? '', role: m.docRole, rect: itemRect(m), here: true })
   // 이 창에 열린 다른 도면은 화면 상태에서 (요약은 저장해야 새로 써지므로)
   const names = new Map((rows ?? []).map((d) => [d.id, d.name]))
   for (const [id, api] of open) {
     if (id === docId || !names.has(id)) continue
-    for (const m of api.items()) if (m.type === 'memo' && m.sync === group) out.push({ docId: id, docName: names.get(id), id: m.id, page: m.page ?? 1, tag: m.inst?.tag ?? '' })
+    for (const m of api.items()) if (m.type === 'memo' && m.sync === group) out.push({ docId: id, docName: names.get(id), id: m.id, page: m.page ?? 1, tag: m.inst?.tag ?? '', role: m.docRole, rect: itemRect(m) })
   }
   for (const d of rows ?? []) {
     if (d.id === docId || open.has(d.id)) continue
-    for (const r of d.summary?.inst ?? []) if (r.sync === group) out.push({ docId: d.id, docName: d.name, id: r.id, page: r.page ?? 1, tag: r.tag ?? '' })
+    for (const r of d.summary?.inst ?? []) if (r.sync === group) out.push({ docId: d.id, docName: d.name, id: r.id, page: r.page ?? 1, tag: r.tag ?? '', role: r.role, rect: r.rect ? { x: r.rect[0], y: r.rect[1], w: Math.max(r.rect[2], 1), h: Math.max(r.rect[3], 1) } : null })
   }
   return out
 }
