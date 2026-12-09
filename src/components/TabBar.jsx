@@ -100,7 +100,7 @@ export default function TabBar({ docs, library, activeId, onSelect, onClose, onH
                   if (e.currentTarget.dataset.cancel) setEditingId(null)
                   else finishAlias(d, e.currentTarget.value)
                 }}
-                className="min-w-0 rounded border border-brand-400 bg-surface px-1 py-0.5 text-sm text-ink-800 outline-none ring-2 ring-brand-100"
+                className="min-w-0 rounded-md border border-brand-400 bg-surface px-1 py-0.5 text-sm text-ink-800 outline-none ring-2 ring-brand-100"
               />
             ) : (
               <span className="truncate select-none">{shown}</span>
@@ -113,7 +113,7 @@ export default function TabBar({ docs, library, activeId, onSelect, onClose, onH
               }}
               title="탭 닫기 (측정값은 저장되어 있어요)"
               aria-label="탭 닫기"
-              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-400 hover:bg-ink-200 hover:text-ink-700 ${
+              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-ink-400 hover:bg-ink-200 hover:text-ink-700 ${
                 active ? '' : 'opacity-0 group-hover:opacity-100'
               }`}
             >

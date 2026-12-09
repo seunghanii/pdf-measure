@@ -102,7 +102,7 @@ export function TagInput({ tag, onTag, placeholder = 'FT-1001' }) {
         aria-pressed={!en}
         aria-label={en ? 'Tag. No 영어 입력 중, 누르면 한글 입력' : 'Tag. No 한글 입력 중, 누르면 영어 입력'}
         title={en ? '영어 입력 (한글 자판으로 쳐도 영문으로 바뀜). 누르면 한글 그대로 쓰기' : '한글 입력. 누르면 영어 입력'}
-        className={`w-7 shrink-0 rounded py-1 text-xs font-semibold ${en ? 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-50' : 'bg-ink-800 text-surface'}`}
+        className={`w-7 shrink-0 rounded-md py-1 text-xs font-semibold ${en ? 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-50' : 'bg-ink-800 text-surface'}`}
       >
         {en ? 'A' : '한'}
       </button>
@@ -150,7 +150,7 @@ export function InstFields({ memo, onChange, kinds, onAddKind, reading, onReadTa
       disabled={reading}
       aria-busy={reading}
       title="박스 안 글자를 읽어 Tag. No 채우기 (PDF 글자가 없으면 그 부분만 OCR)"
-      className="shrink-0 rounded px-1.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-ink-200 hover:bg-brand-50 disabled:cursor-wait disabled:opacity-60"
+      className="shrink-0 rounded-md px-1.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-ink-200 hover:bg-brand-50 disabled:cursor-wait disabled:opacity-60"
     >
       {reading ? '읽는 중' : '박스 읽기'}
     </button>
@@ -160,7 +160,7 @@ export function InstFields({ memo, onChange, kinds, onAddKind, reading, onReadTa
       type="button"
       onClick={() => onChange(tagPatch(memo, listed.hit.tag, kinds, { canon: true }))}
       title={`Inst list 값: ${listed.hit.tag} · ${listed.hit.desc || '(Description 없음)'} · ${listed.hit.type || '(Type 없음)'}`}
-      className="shrink-0 rounded px-1.5 py-0.5 font-semibold whitespace-nowrap text-brand-700 ring-1 ring-ink-200 hover:bg-brand-50"
+      className="shrink-0 rounded-md px-1.5 py-0.5 font-semibold whitespace-nowrap text-brand-700 ring-1 ring-ink-200 hover:bg-brand-50"
     >
       목록 값으로 채우기
     </button>
@@ -214,7 +214,7 @@ export function InstFields({ memo, onChange, kinds, onAddKind, reading, onReadTa
             type="button"
             aria-pressed={inst.kind === k}
             onClick={() => setKind(inst.kind === k ? '' : k)}
-            className={`rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ${inst.kind === k ? 'bg-ink-800 text-surface' : 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-50'}`}
+            className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${inst.kind === k ? 'bg-ink-800 text-surface' : 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-50'}`}
           >
             {k}
           </button>
@@ -237,11 +237,11 @@ export function InstFields({ memo, onChange, kinds, onAddKind, reading, onReadTa
               }
             }}
             placeholder="예: FIC"
-            className="w-16 rounded border border-brand-400 px-1.5 py-0.5 text-xs font-semibold outline-none"
+            className="w-16 rounded-md border border-brand-400 px-1.5 py-0.5 text-xs font-semibold outline-none"
             aria-label="새 Type"
           />
         ) : (
-          <button type="button" onClick={() => setAdding(true)} className="rounded px-1.5 py-0.5 text-xs text-brand-700 hover:bg-brand-50" title="Type 더하기 (모든 도면에 적용)">
+          <button type="button" onClick={() => setAdding(true)} className="rounded-md px-1.5 py-0.5 text-xs text-brand-700 hover:bg-brand-50" title="Type 더하기 (모든 도면에 적용)">
             + 추가
           </button>
         )}
@@ -253,7 +253,7 @@ export function InstFields({ memo, onChange, kinds, onAddKind, reading, onReadTa
       <span className={`${label} ${lw} shrink-0`} title="도면 위 박스 테두리에 보이는 글">
         이름표
       </span>
-      <div className="flex rounded ring-1 ring-ink-200" role="group" aria-label="도면 위 이름표">
+      <div className="flex rounded-md ring-1 ring-ink-200" role="group" aria-label="도면 위 이름표">
         {INST_LABELS.map((o) => (
           <button
             key={o.id}
@@ -412,17 +412,17 @@ export function StatusPicker({ done, onChange, className = '' }) {
             autoFocus
             value={done[open.id] ?? ''}
             onChange={(e) => setDate(open.id, e.target.value)}
-            className="rounded border border-ink-200 bg-surface px-1.5 py-0.5 text-xs tabular-nums text-ink-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+            className="rounded-md border border-ink-200 bg-surface px-1.5 py-0.5 text-xs tabular-nums text-ink-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
             aria-label={`${open.label} 완료 날짜`}
           />
-          <button type="button" onClick={() => setDate(open.id, today())} className="rounded px-1.5 py-0.5 text-brand-700 hover:bg-brand-50">
+          <button type="button" onClick={() => setDate(open.id, today())} className="rounded-md px-1.5 py-0.5 text-brand-700 hover:bg-brand-50">
             오늘
           </button>
           <span className="flex-1" />
-          <button type="button" onClick={() => unpick(open.id)} className="rounded px-1.5 py-0.5 text-ink-500 hover:bg-ink-100 hover:text-ink-700" title="이 작업을 고른 것에서 빼기">
+          <button type="button" onClick={() => unpick(open.id)} className="rounded-md px-1.5 py-0.5 text-ink-500 hover:bg-ink-100 hover:text-ink-700" title="이 작업을 고른 것에서 빼기">
             선택 해제
           </button>
-          <button type="button" onClick={() => setEditing(null)} className="rounded bg-ink-800 px-2 py-0.5 font-medium text-surface hover:bg-ink-700">
+          <button type="button" onClick={() => setEditing(null)} className="rounded-md bg-ink-800 px-2 py-0.5 font-medium text-surface hover:bg-ink-700">
             확인
           </button>
         </div>
@@ -466,7 +466,7 @@ export function RelatedDocs({ memo, library, onChange, onOpen, onPick, compact =
               {canMove && (
                 <span
                   {...reorder.handleProps(String(i))}
-                  className="flex h-6 w-3.5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-ink-300 hover:bg-ink-100 hover:text-ink-600 pointer-coarse:w-5"
+                  className="flex h-6 w-3.5 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-ink-300 hover:bg-ink-100 hover:text-ink-600 pointer-coarse:w-5"
                   title="끌어서 순서 바꾸기"
                   aria-hidden="true"
                 >
@@ -486,7 +486,7 @@ export function RelatedDocs({ memo, library, onChange, onOpen, onPick, compact =
                   className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md bg-brand-50 px-2 py-1 text-left text-brand-700 hover:bg-brand-100"
                   title="이 사진 크게 보기"
                 >
-                  {l.role && <span className="shrink-0 rounded bg-surface px-1.5 py-px text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200">{l.role}</span>}
+                  {l.role && <span className="shrink-0 rounded-md bg-surface px-1.5 py-px text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200">{l.role}</span>}
                   <LinkThumb id={l.photo} />
                   <span className="truncate font-medium">{l.name || '사진'}</span>
                 </button>
@@ -496,7 +496,7 @@ export function RelatedDocs({ memo, library, onChange, onOpen, onPick, compact =
                 className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md bg-brand-50 px-2 py-1 text-left text-brand-700 hover:bg-brand-100"
                 title={l.item ? '이 도면 미리보기 (파일 열기 버튼으로 탭을 열고 그 박스로 가요)' : '이 도면 미리보기 (파일 열기 버튼으로 탭 열기)'}
               >
-                {l.role && <span className="shrink-0 rounded bg-surface px-1.5 py-px text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200">{l.role}</span>}
+                {l.role && <span className="shrink-0 rounded-md bg-surface px-1.5 py-px text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200">{l.role}</span>}
                 {library?.aliases?.[l.id] ? (
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{library.aliases[l.id]}</span>
@@ -509,7 +509,7 @@ export function RelatedDocs({ memo, library, onChange, onOpen, onPick, compact =
                 )}
                 {l.page > 1 && <span className="shrink-0 text-brand-500">{l.page}쪽</span>}
                 {l.item && (
-                  <span className="flex min-w-0 shrink items-center gap-1 rounded bg-surface px-1.5 py-px text-[11px] text-brand-700 ring-1 ring-brand-200" title={`이 도면의 "${l.itemName}" 박스로 가요`}>
+                  <span className="flex min-w-0 shrink items-center gap-1 rounded-md bg-surface px-1.5 py-px text-[11px] text-brand-700 ring-1 ring-brand-200" title={`이 도면의 "${l.itemName}" 박스로 가요`}>
                     <BoxIcon className="h-3 w-3 shrink-0" />
                     <span className="truncate">{l.itemName || '박스'}</span>
                   </span>
@@ -520,12 +520,12 @@ export function RelatedDocs({ memo, library, onChange, onOpen, onPick, compact =
                 </svg>
               </button>
               )}
-              <button onClick={() => onPick(i)} className="shrink-0 rounded px-1 py-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700" title="바꾸기" aria-label="바꾸기">
+              <button onClick={() => onPick(i)} className="shrink-0 rounded-md px-1 py-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700" title="바꾸기" aria-label="바꾸기">
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />
                 </svg>
               </button>
-              <button onClick={() => remove(i)} className="shrink-0 rounded px-1 py-1 text-ink-400 hover:bg-danger-50 hover:text-danger-600" title="연결 해제" aria-label="연결 해제">
+              <button onClick={() => remove(i)} className="shrink-0 rounded-md px-1 py-1 text-ink-400 hover:bg-danger-50 hover:text-danger-600" title="연결 해제" aria-label="연결 해제">
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>
@@ -549,7 +549,7 @@ export function RelatedDocs({ memo, library, onChange, onOpen, onPick, compact =
 function LinkThumb({ id }) {
   const url = useImageUrl(id)
   return (
-    <span className="grid h-6 w-8 shrink-0 place-items-center overflow-hidden rounded bg-surface ring-1 ring-brand-200">
+    <span className="grid h-6 w-8 shrink-0 place-items-center overflow-hidden rounded-md bg-surface ring-1 ring-brand-200">
       {url ? (
         <img src={url} alt="" className="h-full w-full object-cover" />
       ) : (
@@ -604,7 +604,7 @@ export function IssueFields({ memo, onChange, compact = false }) {
             type="button"
             onClick={() => setShowPast((v) => !v)}
             aria-expanded={showPast}
-            className="ml-auto rounded px-1.5 py-0.5 text-[11px] text-ink-500 hover:bg-ink-100 hover:text-ink-800"
+            className="ml-auto rounded-md px-1.5 py-0.5 text-[11px] text-ink-500 hover:bg-ink-100 hover:text-ink-800"
             title="Clear 한 이슈 기록 보기"
           >
             이슈 기록 {past.length} {showPast ? '▴' : '▾'}
@@ -645,7 +645,7 @@ export function IssueFields({ memo, onChange, compact = false }) {
                           setEditing(null)
                         }
                       }}
-                      className="min-w-0 flex-1 resize-none rounded border border-ink-200 px-1.5 py-0.5 text-xs outline-none focus:border-brand-500"
+                      className="min-w-0 flex-1 resize-none rounded-md border border-ink-200 px-1.5 py-0.5 text-xs outline-none focus:border-brand-500"
                       aria-label="이슈 고치기"
                     />
                   ) : (

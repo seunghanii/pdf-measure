@@ -230,7 +230,7 @@ export default function Library({ list, library, openIds, cloud, onOpen, onRemov
             disabled={!openFolder}
             title="상위 폴더로"
             aria-label="상위 폴더로"
-            className="mr-1 rounded p-1 text-ink-500 hover:bg-ink-200/60 hover:text-ink-800 disabled:pointer-events-none disabled:opacity-30"
+            className="mr-1 rounded-md p-1 text-ink-500 hover:bg-ink-200/60 hover:text-ink-800 disabled:pointer-events-none disabled:opacity-30"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M15 18l-6-6 6-6" />
@@ -305,12 +305,12 @@ export default function Library({ list, library, openIds, cloud, onOpen, onRemov
                 </button>
                 <div
                   data-no-reorder
-                  className={`absolute top-1/2 right-1 hidden -translate-y-1/2 items-center rounded bg-surface ${reorder.drag ? '' : 'group-hover:flex'}`}
+                  className={`absolute top-1/2 right-1 hidden -translate-y-1/2 items-center rounded-md bg-surface ${reorder.drag ? '' : 'group-hover:flex'}`}
                 >
                   <button
                     onClick={() => onEditFolder(folder)}
                     title="폴더 이름·색상 바꾸기"
-                    className="rounded p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+                    className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
                   >
                     <PencilIcon />
                   </button>
@@ -326,7 +326,7 @@ export default function Library({ list, library, openIds, cloud, onOpen, onRemov
                       onUpdateLibrary((lib) => deleteFolder(lib, folder.id))
                     }}
                     title="폴더 삭제"
-                    className="rounded p-1 text-ink-400 hover:bg-danger-50 hover:text-danger-500"
+                    className="rounded-md p-1 text-ink-400 hover:bg-danger-50 hover:text-danger-500"
                   >
                     <TrashIcon />
                   </button>
@@ -351,7 +351,7 @@ export default function Library({ list, library, openIds, cloud, onOpen, onRemov
       {openFolder ? (
         <div>
           <div className="mb-1 px-1 text-xs font-medium text-ink-400">이 폴더의 도면</div>
-          <ul className="divide-y divide-ink-100 overflow-hidden rounded-xl bg-surface shadow-sm">
+          <ul className="divide-y divide-ink-100 overflow-hidden rounded-xl bg-surface shadow-xs ring-1 ring-ink-200">
             {shown.length ? (
               shown.map(row)
             ) : (
@@ -369,7 +369,7 @@ export default function Library({ list, library, openIds, cloud, onOpen, onRemov
             className={`rounded-xl ring-2 transition ${dropTarget === 'none' ? 'ring-brand-400' : 'ring-transparent'}`}
           >
             {folders.length > 0 && <div className="mb-1 px-1 text-xs font-medium text-ink-400">폴더 밖</div>}
-            <ul className="divide-y divide-ink-100 overflow-hidden rounded-xl bg-surface shadow-sm">{shown.map(row)}</ul>
+            <ul className="divide-y divide-ink-100 overflow-hidden rounded-xl bg-surface shadow-xs ring-1 ring-ink-200">{shown.map(row)}</ul>
           </div>
         )
       )}
@@ -393,7 +393,7 @@ function Crumb({ label, onClick, drop, over }) {
     <button
       onClick={onClick}
       {...drop}
-      className={`max-w-40 truncate rounded px-1 hover:text-brand-600 hover:underline ${over ? 'bg-brand-100 text-brand-700 ring-2 ring-brand-400' : ''}`}
+      className={`max-w-40 truncate rounded-md px-1 hover:text-brand-600 hover:underline ${over ? 'bg-brand-100 text-brand-700 ring-2 ring-brand-400' : ''}`}
     >
       {label}
     </button>
@@ -469,7 +469,7 @@ function FileRow({ item, isOpen, cloud, library, folderId, alias, onOpen, onRemo
                   if (e.key === 'Escape') setEditing(false)
                 }}
                 onBlur={(e) => finishAlias(e.currentTarget.value)}
-                className="w-full min-w-0 rounded border border-brand-400 px-1.5 py-0.5 font-medium text-ink-800 outline-none ring-2 ring-brand-100"
+                className="w-full min-w-0 rounded-md border border-brand-400 px-1.5 py-0.5 font-medium text-ink-800 outline-none ring-2 ring-brand-100"
               />
             ) : (
               <span className="truncate font-medium text-ink-800" title={item.name}>
@@ -477,12 +477,12 @@ function FileRow({ item, isOpen, cloud, library, folderId, alias, onOpen, onRemo
               </span>
             )}
             {item.summary?.rev && !editing && (
-              <span className="shrink-0 rounded bg-ink-100 px-1.5 py-0.5 text-xs font-medium text-ink-600" title="지금 판 (도면 안 '개정' 에서 바꾸기)">
+              <span className="shrink-0 rounded-md bg-ink-100 px-1.5 py-0.5 text-xs font-medium text-ink-600" title="지금 판 (도면 안 '개정' 에서 바꾸기)">
                 {item.summary.rev}
               </span>
             )}
             {isOpen && !editing && (
-              <span className="shrink-0 rounded bg-brand-100 px-1.5 py-0.5 text-xs text-brand-700">열려 있음</span>
+              <span className="shrink-0 rounded-md bg-brand-100 px-1.5 py-0.5 text-xs text-brand-700">열려 있음</span>
             )}
           </div>
           {alias && !editing && (
@@ -501,7 +501,7 @@ function FileRow({ item, isOpen, cloud, library, folderId, alias, onOpen, onRemo
         <button
           onClick={() => setEditing(true)}
           title="별명 붙이기 (짧게 보일 이름)"
-          className="rounded p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+          className="rounded-md p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
         >
           <PencilIcon />
         </button>
@@ -509,7 +509,7 @@ function FileRow({ item, isOpen, cloud, library, folderId, alias, onOpen, onRemo
           <button
             onClick={() => setMenu((m) => !m)}
             title="폴더로 옮기기"
-            className="rounded p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+            className="rounded-md p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
           >
             <FolderIcon className="h-4 w-4" color="currentColor" />
           </button>
@@ -520,7 +520,7 @@ function FileRow({ item, isOpen, cloud, library, folderId, alias, onOpen, onRemo
             if (window.confirm(ask)) onRemove(item)
           }}
           title="휴지통으로 옮기기"
-          className="rounded p-1.5 text-ink-300 hover:bg-danger-50 hover:text-danger-500 disabled:hidden"
+          className="rounded-md p-1.5 text-ink-300 hover:bg-danger-50 hover:text-danger-500 disabled:hidden"
         >
           <TrashIcon />
         </button>

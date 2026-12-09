@@ -95,7 +95,7 @@ function Cell({ value, onCommit, label, className = '', list }) {
           e.currentTarget.blur()
         }
       }}
-      className={`w-full min-w-0 rounded bg-transparent px-1.5 py-0.5 outline-none hover:bg-ink-50 focus:bg-surface focus:ring-2 focus:ring-brand-300 ${className}`}
+      className={`w-full min-w-0 rounded-md bg-transparent px-1.5 py-0.5 outline-none hover:bg-ink-50 focus:bg-surface focus:ring-2 focus:ring-brand-300 ${className}`}
     />
   )
 }
@@ -132,7 +132,7 @@ function EditTable({ rows, empty, onEdit, onRemove, adding, onAdd, onCancelAdd, 
       onCancelAdd()
     }
   }
-  const addInput = 'w-full min-w-0 rounded border border-ink-200 bg-surface px-1.5 py-0.5 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100'
+  const addInput = 'w-full min-w-0 rounded-md border border-ink-200 bg-surface px-1.5 py-0.5 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100'
   return (
     <div className="mt-2 max-h-[50vh] overflow-auto rounded-lg ring-1 ring-ink-200">
       <datalist id="inst-list-types">
@@ -168,7 +168,7 @@ function EditTable({ rows, empty, onEdit, onRemove, adding, onAdd, onCancelAdd, 
                 <input placeholder="Type" aria-label="새 Type" list="inst-list-types" spellCheck={false} autoComplete="off" className={`${addInput} ${cellBase.type}`} />
               </td>
               <td className="px-1 py-1">
-                <button onClick={submitAdd} title="더하기 (Enter)" aria-label="이 줄 더하기" className="rounded p-1 text-brand-700 hover:bg-brand-100">
+                <button onClick={submitAdd} title="더하기 (Enter)" aria-label="이 줄 더하기" className="rounded-md p-1 text-brand-700 hover:bg-brand-100">
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
                     <path d="M5 12l5 5 9-10" />
                   </svg>
@@ -199,7 +199,7 @@ function EditTable({ rows, empty, onEdit, onRemove, adding, onAdd, onCancelAdd, 
                     onClick={() => onRemove(r.tag)}
                     title="이 줄 지우기"
                     aria-label={`${r.tag} 줄 지우기`}
-                    className="rounded p-1 text-ink-300 opacity-100 hover:bg-warn-50 hover:text-warn-700 focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+                    className="rounded-md p-1 text-ink-300 opacity-100 hover:bg-warn-50 hover:text-warn-700 focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
                   >
                     <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
                       <path d="M6 6l12 12M18 6L6 18" />

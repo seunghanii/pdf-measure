@@ -62,7 +62,7 @@ export default function RecentDocs({ list, library, openIds, onOpen }) {
         </svg>
       </button>
       {!hidden && (
-        <ul className="divide-y divide-ink-100 rounded-xl bg-surface shadow-sm max-h-80 overflow-y-auto overscroll-contain lg:max-h-[max(12rem,calc((100dvh-15rem)/2))]">
+        <ul className="divide-y divide-ink-100 rounded-xl bg-surface shadow-xs ring-1 ring-ink-200 max-h-80 overflow-y-auto overscroll-contain lg:max-h-[max(12rem,calc((100dvh-15rem)/2))]">
           {items.map((item) => {
             const alias = library.aliases?.[item.id]
             const path = folderPath(library, library.assign[item.id])
@@ -83,9 +83,9 @@ export default function RecentDocs({ list, library, openIds, onOpen }) {
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="truncate text-sm font-medium text-ink-800">{displayName(library, item.id, item.name)}</span>
                       {item.summary?.rev && (
-                        <span className="shrink-0 rounded bg-ink-100 px-1.5 py-0.5 text-xs font-medium text-ink-600">{item.summary.rev}</span>
+                        <span className="shrink-0 rounded-md bg-ink-100 px-1.5 py-0.5 text-xs font-medium text-ink-600">{item.summary.rev}</span>
                       )}
-                      {isOpen && <span className="shrink-0 rounded bg-brand-100 px-1.5 py-0.5 text-xs text-brand-700">열려 있음</span>}
+                      {isOpen && <span className="shrink-0 rounded-md bg-brand-100 px-1.5 py-0.5 text-xs text-brand-700">열려 있음</span>}
                     </div>
                     {/* 폴더 경로와 원래 파일 이름은 각각 한 줄씩: 길면 잘리지 않고 다음 줄로 넘어감 */}
                     {last && (

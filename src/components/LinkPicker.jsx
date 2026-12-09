@@ -198,7 +198,7 @@ export default function LinkPicker({ store, currentId, currentName, library, onI
       label="관련 도면 연결"
       overlayProps={dropProps}
       panelProps={{ onSubmit: submit, onPaste }}
-      className={`relative flex max-h-[80vh] w-full max-w-md flex-col rounded-xl bg-surface p-5 shadow-2xl ${dropping ? 'ring-4 ring-brand-400' : ''}`}
+      className={`relative flex max-h-[80vh] w-full max-w-md flex-col rounded-xl bg-surface p-5 shadow-xl ${dropping ? 'ring-4 ring-brand-400' : ''}`}
     >
         {dropping && (
           <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand-500 bg-brand-50/90 text-brand-700">
@@ -252,7 +252,7 @@ export default function LinkPicker({ store, currentId, currentName, library, onI
                     <div className="font-semibold text-warn-800">같은 도면 번호({drawingNo(upload.file.name)})의 도면이 있어요</div>
                     <ul className="mt-1.5 flex flex-col gap-1.5">
                       {upload.matches.map((m) => (
-                        <li key={m.id} className="rounded bg-white/80 px-2 py-1.5 ring-1 ring-warn-200">
+                        <li key={m.id} className="rounded-md bg-white/80 px-2 py-1.5 ring-1 ring-warn-200">
                           <div className="truncate font-medium text-ink-800" title={m.name}>
                             {displayName(lib, m.id, m.name)}
                           </div>
@@ -268,7 +268,7 @@ export default function LinkPicker({ store, currentId, currentName, library, onI
                                 disabled={upload.busy}
                                 onClick={() => reviseInto(m)}
                                 title="그 도면을 열어 PDF 만 이 파일로 바꿔요. 마크업·메모·연결은 그대로, 예전 판은 보관"
-                                className="rounded bg-ink-800 px-2 py-1 font-semibold text-white hover:bg-ink-700 disabled:opacity-50"
+                                className="rounded-md bg-ink-800 px-2 py-1 font-semibold text-white hover:bg-ink-700 disabled:opacity-50"
                               >
                                 개정판으로 바꾸기
                               </button>
@@ -282,7 +282,7 @@ export default function LinkPicker({ store, currentId, currentName, library, onI
                                 setQuery('')
                               }}
                               title="올리지 않고 이미 있는 이 도면에 연결"
-                              className="rounded px-2 py-1 font-medium text-ink-700 ring-1 ring-ink-300 hover:bg-ink-100 disabled:opacity-50"
+                              className="rounded-md px-2 py-1 font-medium text-ink-700 ring-1 ring-ink-300 hover:bg-ink-100 disabled:opacity-50"
                             >
                               기존 도면에 연결만
                             </button>
@@ -373,7 +373,7 @@ export default function LinkPicker({ store, currentId, currentName, library, onI
                   {lib.assign[r.id] && <span className="block truncate text-xs text-ink-400">{folderLabel(lib, lib.assign[r.id])}</span>}
                 </span>
                 {r.id === currentId && <span className="shrink-0 text-xs text-ink-400">지금 도면</span>}
-                {r.fresh && <span className="shrink-0 rounded bg-ok-50 px-1.5 py-0.5 text-xs text-ok-700">방금 올림</span>}
+                {r.fresh && <span className="shrink-0 rounded-md bg-ok-50 px-1.5 py-0.5 text-xs text-ok-700">방금 올림</span>}
               </button>
             </li>
           ))}
@@ -386,11 +386,11 @@ export default function LinkPicker({ store, currentId, currentName, library, onI
               <span className="block text-xs text-ink-500">누르면 이 박스로 확대해 깜빡여요 · {box.page || 1}쪽</span>
             </span>
             {onPickBox && (
-              <button type="button" onClick={pickBox} className="shrink-0 rounded px-2 py-1 text-xs text-ink-600 hover:bg-surface">
+              <button type="button" onClick={pickBox} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-600 hover:bg-surface">
                 다른 박스
               </button>
             )}
-            <button type="button" onClick={() => setKeepBox(false)} className="shrink-0 rounded px-2 py-1 text-xs text-ink-500 hover:bg-surface hover:text-danger-600" title="박스 없이 쪽으로만 연결">
+            <button type="button" onClick={() => setKeepBox(false)} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-500 hover:bg-surface hover:text-danger-600" title="박스 없이 쪽으로만 연결">
               ✕
             </button>
           </div>
@@ -449,7 +449,7 @@ function PhotoChoice({ photo, onRemove, onReplace }) {
   const url = useImageUrl(photo.id)
   return (
     <div className="mt-2 flex items-center gap-3 rounded-md border border-brand-300 bg-brand-50 p-2 text-sm">
-      <div className="grid h-14 w-20 shrink-0 place-items-center overflow-hidden rounded bg-surface ring-1 ring-ink-200">
+      <div className="grid h-14 w-20 shrink-0 place-items-center overflow-hidden rounded-md bg-surface ring-1 ring-ink-200">
         {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-ink-200 border-t-ink-500" />}
       </div>
       <div className="min-w-0 flex-1">
@@ -458,10 +458,10 @@ function PhotoChoice({ photo, onRemove, onReplace }) {
         </div>
         <div className="text-xs text-ink-500">이 사진을 연결해요{photo.w ? ` · ${photo.w}×${photo.h}` : ''}</div>
       </div>
-      <button type="button" onClick={onReplace} className="shrink-0 rounded px-2 py-1 text-xs text-ink-600 hover:bg-surface">
+      <button type="button" onClick={onReplace} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-600 hover:bg-surface">
         바꾸기
       </button>
-      <button type="button" onClick={onRemove} className="shrink-0 rounded px-2 py-1 text-xs text-ink-500 hover:bg-surface hover:text-danger-600" title="사진 대신 도면 고르기">
+      <button type="button" onClick={onRemove} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-500 hover:bg-surface hover:text-danger-600" title="사진 대신 도면 고르기">
         ✕
       </button>
     </div>
@@ -515,7 +515,7 @@ function RoleChips({ roles, role, setRole, onSetRoles }) {
               setEditing((v) => !v)
               setAdding(false)
             }}
-            className="ml-auto rounded px-1.5 py-0.5 text-xs text-ink-500 hover:bg-ink-100 hover:text-ink-800"
+            className="ml-auto rounded-md px-1.5 py-0.5 text-xs text-ink-500 hover:bg-ink-100 hover:text-ink-800"
           >
             {editing ? '완료' : '구분 고치기'}
           </button>

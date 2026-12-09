@@ -238,7 +238,7 @@ const PageCanvas = memo(function PageCanvas({ pdfDoc, page, size, zoom, visible,
       <canvas ref={canvasRef} className="absolute top-0 left-0" style={{ width: size.width * zoom, height: size.height * zoom }} />
       <canvas ref={detailRef} className="pointer-events-none absolute" style={{ display: 'none' }} />
       {visible && rendering && (
-        <div className="pointer-events-none absolute top-2 right-2 rounded bg-black/50 px-2 py-0.5 text-xs text-white">
+        <div className="pointer-events-none absolute top-2 right-2 rounded-md bg-black/50 px-2 py-0.5 text-xs text-white">
           그리는 중…
         </div>
       )}

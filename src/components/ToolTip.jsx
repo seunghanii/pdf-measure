@@ -97,7 +97,7 @@ export default function ToolTips({ rootRef }) {
         style={{ left: tip.x, top: tip.y }}
       >
         {tip.text}
-        {tip.key && <kbd className="ml-1.5 rounded bg-white/15 px-1 font-sans text-[11px] text-surface/80">{tip.key}</kbd>}
+        {tip.key && <kbd className="ml-1.5 rounded-md bg-white/15 px-1 font-sans text-[11px] text-surface/80">{tip.key}</kbd>}
       </div>
     )
   const left = Math.max(8, Math.min(tip.x, window.innerWidth - 8))
@@ -108,7 +108,7 @@ export default function ToolTips({ rootRef }) {
       style={{ left: Math.max(8 + 64, Math.min(left, window.innerWidth - 8 - 64)), top: tip.y }}
     >
       {tip.text}
-      {tip.key && <kbd className="ml-1.5 rounded bg-white/15 px-1 font-sans text-[11px] text-surface/80">{tip.key}</kbd>}
+      {tip.key && <kbd className="ml-1.5 rounded-md bg-white/15 px-1 font-sans text-[11px] text-surface/80">{tip.key}</kbd>}
     </div>
   )
 }

@@ -99,7 +99,7 @@ export default function OpenDocPicker({ recent, library, openIds, activeId, onOp
       label="도면 고르기"
       overlayProps={dropProps}
       panelProps={{ onKeyDown, onPaste: (e) => e.stopPropagation() }}
-      className={`relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-xl bg-surface p-5 shadow-2xl ${dropping ? 'ring-4 ring-brand-400' : ''}`}
+      className={`relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-xl bg-surface p-5 shadow-xl ${dropping ? 'ring-4 ring-brand-400' : ''}`}
     >
         {dropping && (
           <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand-500 bg-brand-50/90 text-brand-700">
@@ -112,7 +112,7 @@ export default function OpenDocPicker({ recent, library, openIds, activeId, onOp
         )}
         <div className="flex items-center gap-2">
           <h2 className="flex-1 text-lg font-bold">도면 고르기</h2>
-          <button type="button" onClick={onClose} aria-label="닫기" className="flex h-7 w-7 items-center justify-center rounded text-ink-400 hover:bg-ink-100 hover:text-ink-700">
+          <button type="button" onClick={onClose} aria-label="닫기" className="flex h-7 w-7 items-center justify-center rounded-md text-ink-400 hover:bg-ink-100 hover:text-ink-700">
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
@@ -178,7 +178,7 @@ export default function OpenDocPicker({ recent, library, openIds, activeId, onOp
                   {r.id === activeId ? (
                     <span className="shrink-0 text-xs text-ink-400">지금 도면</span>
                   ) : (
-                    open.has(r.id) && <span className="shrink-0 rounded bg-ink-100 px-1.5 py-0.5 text-xs text-ink-500">열려 있음</span>
+                    open.has(r.id) && <span className="shrink-0 rounded-md bg-ink-100 px-1.5 py-0.5 text-xs text-ink-500">열려 있음</span>
                   )}
                 </button>
               </li>

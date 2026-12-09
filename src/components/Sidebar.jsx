@@ -158,7 +158,8 @@ export default function Sidebar({
       </button>
       {top}
       {/* 탭: 작업 모드를 바꾸면 그 탭으로 바뀌고, 여기서 직접 골라 볼 수도 있음 */}
-      <div className="flex gap-0.5 border-b border-ink-200 px-3 py-1.5" role="tablist" aria-label="목록">
+      <div className="border-b border-ink-200 px-3 py-2">
+      <div className="flex gap-0.5 rounded-xl bg-ink-100 p-0.5" role="tablist" aria-label="목록">
         {PANELS.map((p) => {
           const n = p.id === 'equip' ? cards.length + boxes.length : p.id === 'measure' ? measures.length : markups.length
           const on = panel === p.id
@@ -168,8 +169,8 @@ export default function Sidebar({
               role="tab"
               aria-selected={on}
               onClick={() => onPanel?.(p.id)}
-              className={`flex min-w-0 flex-auto items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-sm whitespace-nowrap transition-colors pointer-coarse:py-2.5 ${
-                on ? 'bg-ink-100 font-semibold text-ink-900' : 'text-ink-500 hover:bg-ink-50 hover:text-ink-800'
+              className={`flex min-w-0 flex-auto items-center justify-center gap-1 rounded-[10px] px-2 py-1 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:py-2.5 ${
+                on ? 'bg-raised text-ink-900 shadow-xs' : 'text-ink-500 hover:bg-raised/60 hover:text-ink-800'
               }`}
             >
               <span className="truncate">{p.label}</span>
@@ -178,16 +179,17 @@ export default function Sidebar({
           )
         })}
       </div>
+      </div>
       {styleBar && <div className="hidden lg:block">{styleBar}</div>}
       {/* 계기 카드: 목록 보기, 도면 글자에서 태그 찾기 */}
       {panel === 'equip' && (
       <div className="flex items-center gap-1.5 border-b border-ink-200 px-4 py-2">
         <span className="text-xs text-ink-500">모든 도면</span>
         {/* 좁아도 글자가 두 줄로 잘리지 않게 (줄 이름이 이미 Equipment 라서 단추는 '목록') */}
-        <button onClick={() => onOpenInstruments?.('list')} className="ml-auto shrink-0 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap text-ink-700 ring-1 ring-ink-300 hover:bg-ink-100" title="이 도면과 다른 도면의 Equipment 목록 열기">
+        <button onClick={() => onOpenInstruments?.('list')} className="ml-auto shrink-0 rounded-md bg-surface px-2 py-1 text-xs font-medium whitespace-nowrap text-ink-700 shadow-xs ring-1 ring-ink-200 transition-colors hover:bg-ink-50 hover:ring-ink-300 pointer-coarse:py-2" title="이 도면과 다른 도면의 Equipment 목록 열기">
           Equipment 목록
         </button>
-        <button onClick={() => onOpenInstruments?.('find')} className="shrink-0 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap text-ink-700 ring-1 ring-ink-300 hover:bg-ink-100" title="도면 글자에서 FT-1001 같은 Tag 를 찾아 Equipment 만들기">
+        <button onClick={() => onOpenInstruments?.('find')} className="shrink-0 rounded-md bg-surface px-2 py-1 text-xs font-medium whitespace-nowrap text-ink-700 shadow-xs ring-1 ring-ink-200 transition-colors hover:bg-ink-50 hover:ring-ink-300 pointer-coarse:py-2" title="도면 글자에서 FT-1001 같은 Tag 를 찾아 Equipment 만들기">
           Tag 찾기
         </button>
       </div>
@@ -291,9 +293,9 @@ export default function Sidebar({
                   value={ratioText}
                   onChange={(e) => setRatioText(e.target.value)}
                   inputMode="decimal"
-                  className="w-20 rounded border border-ink-300 px-2 py-1"
+                  className="w-20 rounded-md border border-ink-300 px-2 py-1"
                 />
-                <button className="rounded bg-ink-700 px-2 py-1 text-xs text-surface">적용</button>
+                <button className="rounded-md bg-ink-700 px-2 py-1 text-xs text-surface">적용</button>
               </form>
             )}
           </div>
@@ -302,12 +304,12 @@ export default function Sidebar({
         {scaleShown && (
           <div className="mt-3 flex items-center justify-between">
             <span className="text-sm text-ink-600">표시 단위</span>
-            <div className="flex rounded-md bg-ink-100 p-0.5">
+            <div className="flex rounded-lg bg-ink-100 p-0.5">
               {Object.keys(UNITS).map((u) => (
                 <button
                   key={u}
                   onClick={() => setUnit(u)}
-                  className={`rounded px-3 py-0.5 text-sm ${unit === u ? 'bg-surface font-semibold shadow-sm' : 'text-ink-500'}`}
+                  className={`rounded-md px-3 py-0.5 text-sm transition-colors ${unit === u ? 'bg-raised font-semibold text-ink-900 shadow-xs' : 'text-ink-500 hover:text-ink-800'}`}
                 >
                   {u}
                 </button>
@@ -413,8 +415,13 @@ export default function Sidebar({
         <TrashSection trash={trash} onRestore={onRestore} onPurge={onPurge} />
       </div>
 
-      <details className="border-t border-ink-200 px-4 py-3 text-xs text-ink-500">
-        <summary className="cursor-pointer font-medium text-ink-600">사용 팁 · 단축키</summary>
+      <details className="group border-t border-ink-200 px-4 py-3 text-xs text-ink-500">
+        <summary className="-mx-1.5 flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-ink-600 transition-colors hover:bg-ink-50 hover:text-ink-800 [&::-webkit-details-marker]:hidden">
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 shrink-0 -rotate-90 text-ink-400 transition-transform group-open:rotate-0" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+          사용 팁 · 단축키
+        </summary>
         <ul className="mt-2 list-disc space-y-1 pl-4">
           <li>위 가운데 보기 · Equipment · 측정 · 마크업 중 하나를 고르면 왼쪽 도구 줄과 이 목록이 그 일에 맞게 바뀌어요. 단축키로 도구를 고르면 모드도 따라 바뀌어요</li>
           <li>Ctrl + 마우스 휠: 확대/축소, 스페이스바 누른 채 드래그: 화면 이동</li>
@@ -476,7 +483,7 @@ function ValueEditor({ prefix, value, unit, onCommit }) {
         onFocus={(e) => e.target.select()}
         inputMode="decimal"
         title="숫자를 고치고 Enter"
-        className="w-24 min-w-0 rounded border border-ref-300 bg-surface px-1.5 py-0.5 tabular-nums outline-none focus:border-ref-500 focus:ring-2 focus:ring-ref-200"
+        className="w-24 min-w-0 rounded-md border border-ref-300 bg-surface px-1.5 py-0.5 tabular-nums outline-none focus:border-ref-500 focus:ring-2 focus:ring-ref-200"
       />
       {unit && (
         <select
@@ -485,7 +492,7 @@ function ValueEditor({ prefix, value, unit, onCommit }) {
             setU(e.target.value)
             commit(e.target.value)
           }}
-          className="rounded border border-ref-300 bg-surface px-1 py-0.5 text-sm"
+          className="rounded-md border border-ref-300 bg-surface px-1 py-0.5 text-sm"
         >
           {Object.keys(UNITS).map((k) => (
             <option key={k} value={k}>
@@ -508,7 +515,7 @@ function EyeButton({ hidden, onClick, label }) {
       }}
       title={hidden ? `${label} 보이기` : `${label} 숨기기`}
       aria-pressed={!!hidden}
-      className={`shrink-0 rounded p-1 hover:bg-ink-100 ${hidden ? 'text-ink-400' : 'text-ink-500 hover:text-ink-800'}`}
+      className={`shrink-0 rounded-md p-1 hover:bg-ink-100 ${hidden ? 'text-ink-400' : 'text-ink-500 hover:text-ink-800'}`}
     >
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         {hidden ? (
@@ -564,7 +571,7 @@ function ItemSection({ title, items, total = items.length, head, empty, actions,
         <>
           {head}
           <ul className="px-2 pb-3">
-            {items.length === 0 && <li className="px-2 py-3 text-center text-sm text-ink-400">{empty}</li>}
+            {items.length === 0 && <li className="px-2 py-3 text-center text-[13px] leading-relaxed text-pretty text-ink-500">{empty}</li>}
             {items.map((m) => (
               <ItemRow
                 key={m.id}
@@ -605,7 +612,7 @@ const ItemRow = memo(function ItemRow({ m, mmPerPt, unit, otherPage, gonePage, s
             value={m.name}
             onChange={(e) => onRename(m.id, e.target.value)}
             onClick={(e) => e.stopPropagation()}
-            className="min-w-0 flex-1 truncate rounded bg-transparent px-1 text-sm text-ink-600 hover:bg-surface focus:bg-surface focus:outline focus:outline-brand-300"
+            className="min-w-0 flex-1 truncate rounded-md bg-transparent px-1 text-sm text-ink-600 hover:bg-surface focus:bg-surface focus:outline focus:outline-brand-300"
           />
           {otherPage && (
             <span
@@ -634,7 +641,7 @@ const ItemRow = memo(function ItemRow({ m, mmPerPt, unit, otherPage, gonePage, s
           e.stopPropagation()
           onDelete(m.id)
         }}
-        className="rounded p-1 text-ink-300 opacity-0 group-hover:opacity-100 hover:bg-danger-50 hover:text-danger-500"
+        className="rounded-md p-1 text-ink-300 opacity-0 group-hover:opacity-100 hover:bg-danger-50 hover:text-danger-500"
         title="삭제"
       >
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
@@ -839,7 +846,7 @@ function CategoryRow({ color, name, total, mmPerPt, unit, on, onClick, onEdit })
           }}
           aria-label={`${name} 분류 고치기`}
           title="이름·색 고치기"
-          className="shrink-0 rounded p-0.5 text-ink-400 opacity-0 transition-colors group-hover:opacity-100 hover:bg-ink-100 hover:text-ink-700 focus-visible:opacity-100"
+          className="shrink-0 rounded-md p-0.5 text-ink-400 opacity-0 transition-colors group-hover:opacity-100 hover:bg-ink-100 hover:text-ink-700 focus-visible:opacity-100"
         >
           <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 20h4L19 9l-4-4L4 16z" />
@@ -969,7 +976,7 @@ function TrashSection({ trash, onRestore, onPurge }) {
       {open && (
         <div className="px-2 pb-3">
           {trash.length === 0 ? (
-            <p className="px-2 py-3 text-center text-sm text-ink-400">비어 있어요. 지운 측정·마크업·메모·Equipment가 여기 {TRASH_DAYS}일 동안 남아요.</p>
+            <p className="px-2 py-3 text-center text-[13px] leading-relaxed text-pretty text-ink-500">비어 있어요. 지운 측정·마크업·메모·Equipment가 여기 {TRASH_DAYS}일 동안 남아요.</p>
           ) : (
             <>
               <div className="flex justify-end gap-3 px-2 pb-1 text-xs">
@@ -1003,7 +1010,7 @@ function TrashSection({ trash, onRestore, onPurge }) {
                     <button
                       onClick={() => window.confirm(`완전히 삭제할까요? 되돌릴 수 없어요.\n${m.name}`) && onPurge([m.id])}
                       title="완전 삭제"
-                      className="shrink-0 rounded p-1 text-ink-300 hover:bg-danger-50 hover:text-danger-500"
+                      className="shrink-0 rounded-md p-1 text-ink-300 hover:bg-danger-50 hover:text-danger-500"
                     >
                       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />

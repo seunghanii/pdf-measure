@@ -128,7 +128,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`rounded-[10px] px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:py-2 ${tab === t.id ? 'bg-surface text-ink-900 shadow-xs' : 'text-ink-500 hover:text-ink-800'}`}
+              className={`rounded-[10px] px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:py-2 ${tab === t.id ? 'bg-raised text-ink-900 shadow-xs' : 'text-ink-500 hover:text-ink-800'}`}
             >
               {t.label}
             </button>
@@ -142,11 +142,11 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <button onClick={() => setInstListOpen(true)} className={toolBtn} title="CSV 계기 목록을 올려 Equipment Tag. No 로 Description·Type 자동 채우기">
             Inst list setting
-            {instCount > 0 && <span className="rounded bg-brand-50 px-1.5 text-xs text-brand-700 tabular-nums">{instCount.toLocaleString()}</span>}
+            {instCount > 0 && <span className="rounded-md bg-brand-50 px-1.5 text-xs text-brand-700 tabular-nums">{instCount.toLocaleString()}</span>}
           </button>
           <button onClick={() => setCableOpen(true)} className={toolBtn} title="Cable schedule 엑셀을 여러 개 올려 두고 Equipment 카드에서 골라 보기">
             Cable schedule setting
-            {cableCount > 0 && <span className="rounded bg-brand-50 px-1.5 text-xs text-brand-700 tabular-nums">{cableCount}</span>}
+            {cableCount > 0 && <span className="rounded-md bg-brand-50 px-1.5 text-xs text-brand-700 tabular-nums">{cableCount}</span>}
           </button>
           <button onClick={() => setBulkOpen(true)} disabled={!all.length} className={toolBtn + ' disabled:opacity-40'} title="Tag. No 와 상태·완료 날짜가 적힌 엑셀을 올려 카드 상태를 한 번에 바꾸기">
             상태 일괄 변경
@@ -245,7 +245,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
                 return (
                   <tr key={`${r.docId}-${r.id}`} onClick={(e) => go(r, false, e)} className="group/row cursor-pointer border-t border-ink-100 hover:bg-brand-50/50" title="그 도면을 열고 이 Equipment 로 가기">
                     <td className="px-4 py-2 font-mono text-[13px] whitespace-nowrap text-ink-900" onClick={openCard(r)} title={cardTip}>
-                      <button type="button" className="rounded text-left group-hover/row:text-brand-700 group-hover/row:underline focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:outline-none" aria-label={`${r.tag || 'Tag 없음'} 카드 열기`}>
+                      <button type="button" className="rounded-md text-left group-hover/row:text-brand-700 group-hover/row:underline focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:outline-none" aria-label={`${r.tag || 'Tag 없음'} 카드 열기`}>
                         {r.tag || <span className="text-ink-400">(Tag 없음)</span>}
                       </button>
                       {r.cards.length > 1 && r.synced && (
@@ -274,7 +274,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
                         <span className="min-w-0 truncate">{r.docName}</span>
                         {r.cards.length > 1 ? (
                           <span
-                            className="shrink-0 rounded bg-brand-50 px-1.5 text-xs font-medium text-brand-700 tabular-nums"
+                            className="shrink-0 rounded-md bg-brand-50 px-1.5 text-xs font-medium text-brand-700 tabular-nums"
                             title={`이 Tag 카드가 도면 ${r.cards.length}곳에 있어요 (계기는 하나로 셈)\n${r.cards.map((c) => `${c.docName} · ${c.page}쪽`).join('\n')}`}
                           >
                             {r.cards.length}곳 ›

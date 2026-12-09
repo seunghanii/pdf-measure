@@ -67,33 +67,39 @@ export default function Toolbar({
           {/* 가운데: 작업 모드 고르기 + 되돌리기 (도구는 왼쪽 세로 도구 줄 ToolRail) */}
           <div className="flex min-w-0 flex-1 items-center justify-center-safe gap-x-2.5 max-lg:flex-none max-lg:justify-start max-lg:*:shrink-0">
             <ModeSwitch mode={mode} onMode={onMode} />
-            <div className="flex items-center gap-0.5 rounded-xl bg-ink-100 p-0.5" role="group" aria-label="되돌리기">
+            <div className="flex items-center gap-0.5" role="group" aria-label="되돌리기">
               <HistoryButton label="되돌리기" keys={`${MOD}Z`} onClick={onUndo} disabled={!canUndo} d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11" />
               <HistoryButton label="다시 실행" keys={`${MOD}Shift+Z`} onClick={onRedo} disabled={!canRedo} d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 000 11H13" />
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {syncStatus && <SyncBadge status={syncStatus} />}
-            {onRevision && (
+            {/* 개정·내보내기: 아이콘만 (이름은 마우스를 올리면 뜸). 개정판 이름이 있으면 옆에 작게 */}
+            <div className="flex items-center gap-0.5" role="group" aria-label="도면">
+              {onRevision && (
+                <button
+                  className={`${ICON_BTN} gap-1 ${revLabel ? 'w-auto px-2' : ''}`}
+                  onClick={onRevision}
+                  aria-label="도면 개정"
+                  data-tip={revLabel ? `도면 개정 · 지금 ${revLabel}` : '도면 개정: 새 판으로 바꾸기 · 예전 판 보기'}
+                >
+                  <Icon d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4" />
+                  {revLabel && <span className="text-xs font-semibold text-ink-700 tabular-nums">{revLabel}</span>}
+                </button>
+              )}
               <button
-                className="flex items-center gap-1.5 rounded-lg border border-ink-200 bg-surface px-2.5 py-1.5 text-sm font-medium text-ink-700 shadow-xs transition-colors hover:border-ink-300 hover:bg-ink-50"
-                onClick={onRevision}
-                title="도면 개정: 새 개정판 PDF 로 바꾸기 (마크업·메모는 그대로), 예전 판 보기"
+                className={`${ICON_BTN} disabled:opacity-50`}
+                onClick={onSave}
+                disabled={saving}
+                aria-label={saving ? '내보내는 중…' : 'PDF 내보내기'}
+                data-tip={saving ? '내보내는 중…' : 'PDF 내보내기 · 마크업과 측정을 그려 넣은 PDF'}
+                data-key={`${MOD}S`}
               >
-                <Icon d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4" />
-                <span className="hidden sm:inline">{revLabel ?? '개정'}</span>
+                {saving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-ink-200 border-t-ink-600" aria-hidden="true" /> : <Icon d="M12 4v11M7 10l5 5 5-5M5 20h14" />}
               </button>
-            )}
-            <button
-              className="flex items-center gap-1.5 rounded-lg border border-ink-200 bg-surface px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-ink-700 shadow-xs pointer-coarse:py-2.5 transition-colors hover:border-ink-300 hover:bg-ink-50 disabled:opacity-50"
-              onClick={onSave}
-              disabled={saving}
-              title="마크업과 측정을 그려 넣은 PDF 내려받기 (Ctrl+S). 측정값과 마크업 저장은 자동으로 돼요"
-            >
-              <Icon d="M12 4v11M7 10l5 5 5-5M5 20h14" />
-              <span className="hidden sm:inline">{saving ? '내보내는 중…' : 'PDF 내보내기'}</span>
-            </button>
+            </div>
+            <span className="h-5 w-px bg-ink-200" aria-hidden="true" />
             {numPages > 1 && (
               <div className="flex items-center gap-1 text-sm">
                 <SmallButton onClick={() => setPageNum(Math.max(1, pageNum - 1))} disabled={pageNum <= 1}>
@@ -115,17 +121,17 @@ export default function Toolbar({
                 </SmallButton>
               </div>
             )}
-            <div className="flex items-center gap-0.5 rounded-xl bg-ink-100 p-0.5 text-sm">
-              <SmallButton onClick={() => setZoom(Math.max(MIN_ZOOM, zoom / 1.25))} title="축소 (-)">
+            <div className="flex items-center gap-0.5 rounded-xl bg-ink-100 p-0.5 text-sm" role="group" aria-label="확대·축소">
+              <SmallButton onClick={() => setZoom(Math.max(MIN_ZOOM, zoom / 1.25))} aria-label="축소" data-tip="축소" data-key="-">
                 −
               </SmallButton>
               <span className="w-12 text-center font-medium text-ink-700 tabular-nums">{Math.round(zoom * 100)}%</span>
-              <SmallButton onClick={() => setZoom(Math.min(MAX_ZOOM, zoom * 1.25))} title="확대 (+)">
+              <SmallButton onClick={() => setZoom(Math.min(MAX_ZOOM, zoom * 1.25))} aria-label="확대" data-tip="확대" data-key="+">
                 +
               </SmallButton>
-              <button className="rounded-[10px] px-2 py-1 whitespace-nowrap text-ink-600 transition-colors hover:bg-surface hover:text-ink-900 pointer-coarse:py-2" onClick={onFit} title="화면에 맞춤">
-                맞춤
-              </button>
+              <SmallButton onClick={onFit} aria-label="화면에 맞춤" data-tip="화면에 맞춤">
+                <Icon d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+              </SmallButton>
             </div>
           </div>
         </>
@@ -173,7 +179,7 @@ function SyncBadge({ status }) {
 function SmallButton({ children, ...props }) {
   return (
     <button
-      className="flex h-7 w-7 items-center justify-center rounded-[10px] text-base pointer-coarse:h-9 pointer-coarse:w-9 text-ink-600 transition-colors hover:bg-surface hover:text-ink-900 disabled:opacity-30 disabled:hover:bg-transparent"
+      className="flex h-7 w-7 items-center justify-center rounded-[10px] text-base pointer-coarse:h-9 pointer-coarse:w-9 text-ink-600 transition-colors hover:bg-raised hover:text-ink-900 disabled:opacity-30 disabled:hover:bg-transparent"
       {...props}
     >
       {children}
@@ -194,7 +200,7 @@ function SnapButton({ rail }) {
       data-key="S"
       className={[
         rail ? RAIL_BTN : 'flex select-none items-center gap-1.5 rounded-[10px] px-2 py-1.5 text-sm font-medium whitespace-nowrap xl:px-2.5 transition-colors pointer-coarse:px-3 pointer-coarse:py-2.5',
-        on ? 'bg-surface text-snap-600 shadow-xs ring-1 ring-snap-200 hover:bg-snap-50' : 'text-ink-400 hover:bg-surface hover:text-ink-600',
+        on ? 'bg-snap-50 text-snap-600 ring-1 ring-snap-200 hover:bg-snap-100' : 'text-ink-500 hover:bg-ink-100 hover:text-ink-800',
       ].join(' ')}
     >
       <Icon d={on ? 'M6 4v8a6 6 0 0012 0V4h-4v8a2 2 0 01-4 0V4zM6 8h4M14 8h4' : 'M6 4v8a6 6 0 0012 0V4h-4v8a2 2 0 01-4 0V4zM3 3l18 18'} />
@@ -211,7 +217,7 @@ function HistoryButton({ label, keys, onClick, disabled, d }) {
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex select-none items-center rounded-[10px] px-1.5 py-1.5 text-ink-600 xl:px-2 transition-colors hover:bg-surface hover:text-ink-900 disabled:text-ink-300 disabled:hover:bg-transparent pointer-coarse:px-3 pointer-coarse:py-2.5"
+      className="flex h-8 w-8 select-none items-center justify-center rounded-lg text-ink-600 transition-colors hover:bg-ink-100 hover:text-ink-900 disabled:text-ink-300 disabled:hover:bg-transparent pointer-coarse:h-10 pointer-coarse:w-10"
     >
       <Icon d={d} />
     </button>
@@ -238,7 +244,7 @@ function ToolButton({ t, active, onClick, rail }) {
             : 'bg-brand-600 text-white shadow-xs'
           : rail
             ? 'text-ink-600 hover:bg-ink-100 hover:text-ink-900'
-            : 'text-ink-600 hover:bg-surface hover:text-ink-900',
+            : 'text-ink-600 hover:bg-raised hover:text-ink-900',
       ].join(' ')}
     >
       <Icon d={t.icon} />
@@ -269,7 +275,7 @@ function MarkupStyle({ kind, title, style, onChange, showStroke, showShape, imag
     <div className={barClass}>
       {title && <span className="mr-1.5 text-xs font-semibold whitespace-nowrap text-ink-700">{title}</span>}
       {(kind === 'rect' || showShape) && (
-        <div className="mr-1.5 flex items-center rounded border border-ink-300 bg-surface" role="group" aria-label="도형 모양">
+        <div className="mr-1.5 flex items-center rounded-md border border-ink-300 bg-surface" role="group" aria-label="도형 모양">
           {SHAPES.map(([value, label, d]) => (
             <button
               key={value}
@@ -301,7 +307,7 @@ function MarkupStyle({ kind, title, style, onChange, showStroke, showShape, imag
           <select
             value={style.strokeWidth}
             onChange={(e) => onChange({ strokeWidth: Number(e.target.value) })}
-            className="rounded border border-ink-300 bg-surface px-1 py-0.5 text-xs tabular-nums pointer-coarse:py-1.5"
+            className="rounded-md border border-ink-300 bg-surface px-1 py-0.5 text-xs tabular-nums pointer-coarse:py-1.5"
           >
             {widths.map((n) => (
               <option key={n} value={n}>
@@ -321,7 +327,7 @@ function MarkupStyle({ kind, title, style, onChange, showStroke, showShape, imag
             <select
               value={style.fontSize}
               onChange={(e) => onChange({ fontSize: Number(e.target.value) })}
-              className="rounded border border-ink-300 bg-surface px-1 py-0.5 text-xs tabular-nums pointer-coarse:py-1.5"
+              className="rounded-md border border-ink-300 bg-surface px-1 py-0.5 text-xs tabular-nums pointer-coarse:py-1.5"
             >
               {sizes.map((n) => (
                 <option key={n} value={n}>
@@ -330,7 +336,7 @@ function MarkupStyle({ kind, title, style, onChange, showStroke, showShape, imag
               ))}
             </select>
           </label>
-          <div className="ml-2 flex items-center rounded border border-ink-300 bg-surface" role="group" aria-label="정렬">
+          <div className="ml-2 flex items-center rounded-md border border-ink-300 bg-surface" role="group" aria-label="정렬">
             {ALIGN_BUTTONS.map(([value, label, d]) => (
               <button
                 key={value}
@@ -371,7 +377,7 @@ function ImageStyle({ title, style, onChange, actions }) {
     ? IMAGE_BORDER_WIDTHS
     : [...IMAGE_BORDER_WIDTHS, style.imageBorderWidth].sort((a, b) => a - b)
   const btn = (active) =>
-    `flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap pointer-coarse:py-1.5 ${
+    `flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap pointer-coarse:py-1.5 ${
       active ? 'bg-ink-800 text-surface' : 'text-ink-700 ring-1 ring-ink-300 hover:bg-ink-100'
     }`
   return (
@@ -416,7 +422,7 @@ function ImageStyle({ title, style, onChange, actions }) {
             <select
               value={style.imageBorderWidth}
               onChange={(e) => onChange({ imageBorderWidth: Number(e.target.value) })}
-              className="rounded border border-ink-300 bg-surface px-1 py-0.5 text-xs tabular-nums pointer-coarse:py-1.5"
+              className="rounded-md border border-ink-300 bg-surface px-1 py-0.5 text-xs tabular-nums pointer-coarse:py-1.5"
             >
               {widths.map((n) => (
                 <option key={n} value={n}>
@@ -443,7 +449,7 @@ function ImageStyle({ title, style, onChange, actions }) {
 // 박스 설정: 새로 그릴 박스 색(종류는 툴바 메모·링크·Equipment 단추로 고름). 선택했을 때는 메모 열기·도면 연결
 function MemoStyle({ style, onChange, actions }) {
   const btn = (active) =>
-    `flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap pointer-coarse:py-1.5 ${
+    `flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap pointer-coarse:py-1.5 ${
       active ? 'bg-ink-800 text-surface' : 'text-ink-700 ring-1 ring-ink-300 hover:bg-ink-100'
     }`
   const kind = style.memoKind ?? 'note'
@@ -516,7 +522,8 @@ function ModeSwitch({ mode, onMode }) {
             onClick={() => onMode(m.id)}
             className={[
               'rounded-[10px] px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:px-4 pointer-coarse:py-2.5 max-sm:px-2',
-              on ? 'bg-brand-600 text-white shadow-xs' : 'text-ink-600 hover:bg-surface hover:text-ink-900',
+              // 진한 파랑은 고른 도구(왼쪽 도구 줄)에만. 모드는 홈 화면 고르기와 같은 떠 있는 칸
+              on ? 'bg-raised text-ink-900 shadow-xs' : 'text-ink-500 hover:bg-raised/60 hover:text-ink-900',
             ].join(' ')}
           >
             {m.label}
@@ -585,5 +592,8 @@ export function ToolRail({ mode, tool, setTool, markupStyle, onChangeMarkupStyle
     </nav>
   )
 }
+
+// 툴바의 아이콘만 있는 단추 (테두리 없이, 올리면 옅은 회색)
+const ICON_BTN = 'flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-lg text-ink-600 transition-colors hover:bg-ink-100 hover:text-ink-900 pointer-coarse:h-10 pointer-coarse:w-10'
 
 const RAIL_BTN = 'flex h-9 w-9 shrink-0 select-none items-center justify-center rounded-[10px] transition-colors pointer-coarse:h-11 pointer-coarse:w-11'

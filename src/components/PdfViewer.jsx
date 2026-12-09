@@ -1409,7 +1409,7 @@ export default function PdfViewer({
         </div>
       </div>
       {sizes.length > 1 && (
-        <div className="pointer-events-none absolute top-3 right-4 rounded-full bg-black/70 px-3 py-1 text-sm text-white shadow">
+        <div className="pointer-events-none absolute top-3 right-4 rounded-full bg-black/70 px-3 py-1 text-sm text-white shadow-sm">
           {pageNum} / {sizes.length}쪽
         </div>
       )}
@@ -1492,7 +1492,7 @@ function DrawHint({ tool, count }) {
         : '계속 클릭하거나, 첫 점 클릭 / 더블클릭 / Enter 로 완료 (Backspace: 한 점 취소)'
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
-      <div className="rounded-full bg-black/80 px-4 py-1.5 text-center text-sm text-white shadow">
+      <div className="rounded-full bg-black/80 px-4 py-1.5 text-center text-sm text-white shadow-sm">
         {text} <span className="text-ink-400">· Esc 취소</span>
       </div>
     </div>
@@ -1528,7 +1528,7 @@ function TextCopyHint({ ready, copied, picked }) {
   else text = '글자를 누르면 그 줄이, 끌면 상자 안 글자가 복사돼요'
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
-      <div key={copied?.nonce} className={`max-w-full truncate rounded-full px-4 py-1.5 text-center text-sm text-white shadow ${tone}`}>
+      <div key={copied?.nonce} className={`max-w-full truncate rounded-full px-4 py-1.5 text-center text-sm text-white shadow-sm ${tone}`}>
         {text} {!copied && <span className="text-ink-400">· Esc 선택 해제</span>}
       </div>
     </div>
@@ -1568,7 +1568,7 @@ function LinkChoice({ item, back, nonce, zoom, library, onGo, onEdit, onClose })
         {links.map((l, i) => (
           <li key={`${l.id}-${l.item ?? ''}-${i}`}>
             <button onClick={() => onGo(l)} className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-brand-50">
-              {l.role && <span className="shrink-0 rounded bg-brand-50 px-1.5 py-px text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200">{l.role}</span>}
+              {l.role && <span className="shrink-0 rounded-md bg-brand-50 px-1.5 py-px text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200">{l.role}</span>}
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{l.item ? l.itemName || '박스' : docLabel(l)}</span>
                 <span className="block truncate text-xs text-ink-500">
@@ -1631,7 +1631,7 @@ const BacklinkBadges = memo(function BacklinkBadges({ items, backlinks, zoom, on
           onClick={() => (links.length === 1 ? go(links[0]) : setOpen((o) => (o === m.id ? null : m.id)))}
           title={`여기로 연결한 박스로 돌아가기\n${title}`}
           aria-label="여기로 연결한 박스로 돌아가기"
-          className="flex h-[22px] min-w-[22px] items-center justify-center gap-0.5 rounded-full bg-brand-600 px-1 text-[11px] font-semibold text-white shadow ring-2 ring-white hover:bg-brand-press"
+          className="flex h-[22px] min-w-[22px] items-center justify-center gap-0.5 rounded-full bg-brand-600 px-1 text-[11px] font-semibold text-white shadow-sm ring-2 ring-white hover:bg-brand-press"
         >
           <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" />

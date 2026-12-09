@@ -428,7 +428,7 @@ export default function PageNavigator({ docId, pdfDoc, pageNum, onGo, measuremen
 function CheckMark({ on, partial }) {
   return (
     <span
-      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${on || partial ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-300 bg-surface'}`}
+      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border ${on || partial ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-300 bg-surface'}`}
       aria-hidden="true"
     >
       {on ? (

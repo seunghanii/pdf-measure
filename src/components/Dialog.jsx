@@ -57,7 +57,7 @@ export default function Dialog({
 
   return (
     <div
-      className={`fixed inset-0 ${z} flex justify-center ${ALIGN[align] ?? ALIGN.center} ${backdrop} p-4`}
+      className={`fixed inset-0 ${z} flex justify-center overscroll-contain ${ALIGN[align] ?? ALIGN.center} ${backdrop} p-4`}
       onMouseDown={() => canClose && onClose?.()}
       {...overlayProps}
     >

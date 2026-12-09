@@ -49,7 +49,7 @@ export default function CopyButton({ text, label = '복사', className = '' }) {
       }}
       aria-label={done ? '복사했어요' : label}
       title={done ? '복사했어요' : `${label}: ${String(text ?? '').trim()}`}
-      className={`flex w-7 shrink-0 items-center justify-center rounded py-1 transition-colors disabled:opacity-30 ${done ? 'text-ok-600' : 'text-ink-500 ring-1 ring-ink-200 hover:bg-ink-50 hover:text-ink-800'} ${className}`}
+      className={`flex w-7 shrink-0 items-center justify-center rounded-md py-1 transition-colors disabled:opacity-30 ${done ? 'text-ok-600' : 'text-ink-500 ring-1 ring-ink-200 hover:bg-ink-50 hover:text-ink-800'} ${className}`}
     >
       {done ? (
         <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

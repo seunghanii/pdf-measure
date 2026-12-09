@@ -155,24 +155,24 @@ export default function CableScheduleDialog({ store, onClose }) {
                       replaceRef.current.click()
                     }}
                     disabled={busy}
-                    className="rounded px-2 py-0.5 text-ink-600 ring-1 ring-ink-200 hover:bg-ink-100"
+                    className="rounded-md px-2 py-0.5 text-ink-600 ring-1 ring-ink-200 hover:bg-ink-100"
                     title="새 판 파일로 바꾸기 (카드에 걸어 둔 필터는 그대로)"
                   >
                     파일 바꾸기
                   </button>
                   {confirmDel === it.id ? (
                     <>
-                      <button onClick={() => (removeCable(store, it.id), setConfirmDel(null))} className="rounded bg-danger-600 px-2 py-0.5 font-medium text-white hover:bg-danger-700">
+                      <button onClick={() => (removeCable(store, it.id), setConfirmDel(null))} className="rounded-md bg-danger-600 px-2 py-0.5 font-medium text-white hover:bg-danger-700">
                         삭제
                       </button>
-                      <button onClick={() => setConfirmDel(null)} className="rounded px-2 py-0.5 text-ink-500 hover:bg-ink-100">
+                      <button onClick={() => setConfirmDel(null)} className="rounded-md px-2 py-0.5 text-ink-500 hover:bg-ink-100">
                         취소
                       </button>
                     </>
                   ) : (
                     <button
                       onClick={() => setConfirmDel(it.id)}
-                      className="rounded px-2 py-0.5 text-danger-600 hover:bg-danger-50"
+                      className="rounded-md px-2 py-0.5 text-danger-600 hover:bg-danger-50"
                       title="목록에서 지우기 (이 파일을 가져온 카드에서는 안 보이게 돼요)"
                     >
                       삭제

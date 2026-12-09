@@ -354,13 +354,13 @@ function FilterMenu({ sheet, f, c, pos, picked, rowOk, onApply, onClose }) {
         placeholder="값 찾기"
         className="mb-1.5 rounded-md px-2 py-1 ring-1 ring-ink-200 outline-none focus:ring-brand-400"
       />
-      <label className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 hover:bg-ink-50">
+      <label className="flex cursor-pointer items-center gap-1.5 rounded-md px-1 py-0.5 hover:bg-ink-50">
         <input type="checkbox" checked={allOn} onChange={toggleAll} />
         <span className="font-medium">{q.trim() ? '(찾은 값 모두 선택)' : '(모두 선택)'}</span>
       </label>
       <div className="max-h-56 overflow-auto border-t border-ink-100 pt-0.5">
         {shown.map(([v, n]) => (
-          <label key={v} className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 hover:bg-ink-50">
+          <label key={v} className="flex cursor-pointer items-center gap-1.5 rounded-md px-1 py-0.5 hover:bg-ink-50">
             <input type="checkbox" checked={checked.has(v)} onChange={() => toggle(v)} />
             <span className={`min-w-0 flex-1 truncate ${v ? '' : 'text-ink-400'}`}>{v || BLANK}</span>
             <span className="text-[10px] text-ink-400 tabular-nums">{n}</span>
