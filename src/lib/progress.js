@@ -34,6 +34,40 @@ export function uniqueEquip(rows) {
   return [...byKey.values()]
 }
 
+// 목록용: 같은 Tag. No 카드 줄을 한 줄로 (Tag 없는 카드는 하나씩). 순서는 처음 나온 자리 그대로.
+// 상태·완료 날짜는 가장 앞선 카드 것, Issue 는 하나라도 있으면, 숨김은 모두 숨겼을 때만.
+// 줄에 cards: [같은 Tag 카드 줄들] (도면 순서), synced: 모두 같은 카드 묶음(sync)인지
+export function mergeByTag(rows) {
+  const byKey = new Map()
+  const out = []
+  for (const r of rows) {
+    const k = tagKey(r.tag)
+    const g = k ? byKey.get(k) : null
+    if (g) g.push(r)
+    else {
+      const list = [r]
+      if (k) byKey.set(k, list)
+      out.push(list)
+    }
+  }
+  return out.map((cards) => {
+    if (cards.length === 1) return { ...cards[0], cards }
+    let rep = cards[0]
+    for (const c of cards) if (statusRank(c.status) > statusRank(rep.status)) rep = c
+    const withIssue = cards.find((c) => c.issue)
+    return {
+      ...rep,
+      desc: rep.desc || cards.find((c) => c.desc)?.desc || '',
+      kind: rep.kind || cards.find((c) => c.kind)?.kind || '',
+      issue: withIssue ? withIssue.issue : rep.issue,
+      iss: withIssue ? withIssue.iss : rep.iss,
+      hidden: cards.every((c) => c.hidden) ? rep.hidden : 0,
+      cards,
+      synced: !!rep.sync && cards.every((c) => c.sync === rep.sync),
+    }
+  })
+}
+
 const emptyCounts = () => new Map(INST_STATUSES.map((s) => [s.id, 0]))
 
 // 항목들을 keyOf 로 묶어 상태별로 셈 → [{ key, total, counts, issues }]

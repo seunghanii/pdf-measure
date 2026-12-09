@@ -8,7 +8,7 @@ import { equipSearchKey, useEquipFilter } from '../lib/equipFilter'
 import EquipStatusChips from './EquipStatusChips'
 import { useInstList } from '../lib/instList'
 import { useCables } from '../lib/cableSchedule'
-import { systemOf } from '../lib/progress'
+import { mergeByTag, systemOf } from '../lib/progress'
 import HomeProgress from './HomeProgress'
 import MissingTags from './MissingTags'
 
@@ -51,19 +51,26 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
     for (const d of list ?? []) {
       const docName = displayName(library, d.id, d.name)
       for (const r of d.summary?.inst ?? []) {
-        const row = { ...r, doc: d, docId: d.id, docName }
-        row._q = equipSearchKey(row)
-        rows.push(row)
+        rows.push({ ...r, doc: d, docId: d.id, docName })
       }
     }
     return rows.sort(compareTags)
   }, [list, library])
-  const kinds = useMemo(() => [...new Set(all.map((r) => r.kind).filter(Boolean))].sort(), [all])
+  // 목록은 계기 하나에 한 줄: 같은 Tag. No 카드가 여러 도면에 있어도 한 번만 보이고 한 번만 셈 (도면 칸에 'N곳')
+  const equip = useMemo(
+    () =>
+      mergeByTag(all).map((r) => {
+        r._q = equipSearchKey(r, ...r.cards.slice(1).map((c) => c.docName))
+        return r
+      }),
+    [all],
+  )
+  const kinds = useMemo(() => [...new Set(equip.map((r) => r.kind).filter(Boolean))].sort(), [equip])
 
   const base = useMemo(() => {
-    const inGroup = (r) => !group || (group.type === 'sys' ? systemOf(r.tag) === group.key : r.docId === group.key)
-    return group || kind ? all.filter((r) => inGroup(r) && (!kind || r.kind === kind)) : all
-  }, [all, kind, group])
+    const inGroup = (r) => !group || (group.type === 'sys' ? systemOf(r.tag) === group.key : r.cards.some((c) => c.docId === group.key))
+    return group || kind ? equip.filter((r) => inGroup(r) && (!kind || r.kind === kind)) : equip
+  }, [equip, kind, group])
   const filter = useEquipFilter(base, {
     query: prev?.query,
     status: prev ? prev.status : initialFilter && initialFilter !== 'issue' && initialFilter !== 'progress' ? initialFilter : null,
@@ -87,20 +94,12 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
     if (kept) kept.scrollTop = scrollTop.current
   }
 
-  // 같은 카드 묶음(카드 가져오기로 연결, lib/cardSync.js): 묶음 id → 카드 줄들
-  const mates = useMemo(() => {
-    const m = new Map()
-    for (const r of all) if (r.sync) m.set(r.sync, [...(m.get(r.sync) ?? []), r])
-    return m
-  }, [all])
-  const matesOf = (r) => (r.sync ? (mates.get(r.sync) ?? []) : [])
   const [choice, setChoice] = useState(null) // 연결된 카드 갈 곳 고르기 { rows, card, x, y }
 
-  // 연결된 카드(다른 곳에도 있음)면 갈 곳을 고르게, 아니면 바로
+  // 같은 Tag 카드가 여러 곳에 있으면 갈 곳을 고르게, 아니면 바로
   const go = (r, card, e) => {
-    const list = matesOf(r)
-    if (list.length < 2) return onOpenRow(r.doc, r, card)
-    setChoice({ rows: [r, ...list.filter((x) => x !== r)], card, x: e.clientX, y: e.clientY })
+    if (r.cards.length < 2) return onOpenRow(r.doc, r, card)
+    setChoice({ rows: r.cards, synced: r.synced, card, x: e.clientX, y: e.clientY })
   }
   // Tag. No·Description·Type 칸: 줄 전체 동작(그 자리로) 대신 카드까지 엶
   const openCard = (r) => (e) => {
@@ -109,7 +108,9 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
   }
 
   const exportList = () =>
-    downloadInstXlsx(rows, group ? group.label.replace(/\.pdf$/i, '') : '전체', [
+    downloadInstXlsx(
+      rows.map((r) => (r.cards.length > 1 ? { ...r, docName: r.cards.map((c) => c.docName).join('; '), page: r.cards.map((c) => c.page ?? 1).join('; ') } : r)),
+      group ? group.label.replace(/\.pdf$/i, '') : '전체', [
       [group?.type === 'doc' ? '도면' : '시스템', group?.label ?? ''],
       ...filter.conditions,
       ['Type', kind],
@@ -135,7 +136,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
         </div>
         {tab === 'list' && (
           <span className="text-sm text-ink-500 tabular-nums">
-            {all.length.toLocaleString()}개 · Loop Check {matched.length ? Math.round((done / matched.length) * 100) : 0}%
+            {equip.length.toLocaleString()}개 · Loop Check {matched.length ? Math.round((done / matched.length) * 100) : 0}%
           </span>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -247,8 +248,8 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
                       <button type="button" className="rounded text-left group-hover/row:text-brand-700 group-hover/row:underline focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:outline-none" aria-label={`${r.tag || 'Tag 없음'} 카드 열기`}>
                         {r.tag || <span className="text-ink-400">(Tag 없음)</span>}
                       </button>
-                      {matesOf(r).length > 1 && (
-                        <span className="ml-1.5 inline-flex translate-y-0.5 text-brand-600" title={`연결된 카드 ${matesOf(r).length}개 (어느 쪽에서 고쳐도 같아요). 누르면 갈 곳을 골라요`}>
+                      {r.cards.length > 1 && r.synced && (
+                        <span className="ml-1.5 inline-flex translate-y-0.5 text-brand-600" title={`연결된 카드 ${r.cards.length}개 (어느 쪽에서 고쳐도 같아요). 누르면 갈 곳을 골라요`}>
                           <LinkIcon />
                         </span>
                       )}
@@ -271,7 +272,16 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
                     <td className="max-w-[16rem] px-3 py-2 whitespace-nowrap">
                       <span className="flex min-w-0 items-center gap-1 text-brand-700">
                         <span className="min-w-0 truncate">{r.docName}</span>
-                        <span className="shrink-0 text-xs text-ink-400 tabular-nums">{r.page}쪽 ›</span>
+                        {r.cards.length > 1 ? (
+                          <span
+                            className="shrink-0 rounded bg-brand-50 px-1.5 text-xs font-medium text-brand-700 tabular-nums"
+                            title={`이 Tag 카드가 도면 ${r.cards.length}곳에 있어요 (계기는 하나로 셈)\n${r.cards.map((c) => `${c.docName} · ${c.page}쪽`).join('\n')}`}
+                          >
+                            {r.cards.length}곳 ›
+                          </span>
+                        ) : (
+                          <span className="shrink-0 text-xs text-ink-400 tabular-nums">{r.page}쪽 ›</span>
+                        )}
                       </span>
                     </td>
                   </tr>
@@ -368,8 +378,9 @@ function GoChoice({ choice, onPick, onClose }) {
           <LinkIcon />
         </span>
         {choice.card ? '어느 도면의 카드를 열까요?' : '어느 도면으로 갈까요?'}
+        {!choice.synced && <span className="ml-auto text-[11px] text-ink-400">연결 안 된 카드</span>}
       </div>
-      {choice.rows.map((r, i) => (
+      {choice.rows.map((r) => (
         <button
           key={`${r.docId}-${r.id}`}
           role="menuitem"
@@ -378,7 +389,6 @@ function GoChoice({ choice, onPick, onClose }) {
         >
           <span className="min-w-0 flex-1 truncate">{r.docName}</span>
           <span className="shrink-0 text-xs text-ink-400 tabular-nums">{r.page}쪽</span>
-          {i === 0 && <span className="shrink-0 rounded bg-ink-100 px-1.5 text-[11px] text-ink-500">이 줄</span>}
         </button>
       ))}
     </div>

@@ -8,6 +8,7 @@ import HomeCalendar from './Calendar'
 import { recentOpened } from './RecentDocs'
 import { colorHex, displayName, folderPath } from '../lib/library'
 import { INST_STATUSES } from '../lib/instrument'
+import { uniqueEquip } from '../lib/progress'
 import { getThumb, subscribeThumbs } from '../lib/thumbs'
 
 const HomeNotepad = lazy(() => import('./HomeNotepad'))
@@ -132,18 +133,19 @@ function ContinueCards({ items, library, openIds, onOpen, onShowDocs }) {
   )
 }
 
-// Equipment 진척: 모든 도면 Equipment 를 상태별로 센 막대 (숨긴 것도 셈)
+// Equipment 진척: 모든 도면 Equipment 를 상태별로 센 막대 (숨긴 것도 셈).
+// 계기 기준: 같은 Tag. No 카드가 여러 도면에 있어도 하나로 셈 (가장 앞선 상태, 홈 Equipment 목록과 같은 수)
 function statusCounts(list) {
+  const cards = []
+  for (const d of list ?? []) for (const r of d.summary?.inst ?? []) cards.push({ ...r, docId: d.id })
   const c = new Map(INST_STATUSES.map((s) => [s.id, 0]))
-  let total = 0
   let issues = 0
-  for (const d of list ?? [])
-    for (const r of d.summary?.inst ?? []) {
-      c.set(r.status, (c.get(r.status) ?? 0) + 1)
-      total++
-      if (r.issue) issues++
-    }
-  return { counts: c, total, issues }
+  const equip = uniqueEquip(cards)
+  for (const u of equip) {
+    c.set(u.status, (c.get(u.status) ?? 0) + 1)
+    if (u.issue) issues++
+  }
+  return { counts: c, total: equip.length, issues }
 }
 
 function EquipProgress({ list, onShowEquip }) {
