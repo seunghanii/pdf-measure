@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useWin } from '../lib/win'
 
 const MAX_ZOOM = 8
 
@@ -7,6 +8,7 @@ const MAX_ZOOM = 8
 // urls: 사진 주소 목록 (아직 못 불러온 것은 null)
 // 도면 미리보기에도 씀: title(왼쪽 위 이름), actions(오른쪽 위 더 넣을 버튼), unit('사진'/'쪽'), loadingText
 export default function PhotoViewer({ urls, index, onIndex, onClose, title, actions, unit = '사진', loadingText = '사진 불러오는 중…' }) {
+  const win = useWin() // 새 창으로 띄운 카드 안이면 그 창
   const boxRef = useRef(null)
   // { s: 맞춤 대비 배율, x, y: 왼쪽 위 위치(px), fit: 화면 맞춤 배율, w, h: 사진 원래 크기 }
   const [view, setView] = useState(null)
@@ -66,15 +68,15 @@ export default function PhotoViewer({ urls, index, onIndex, onClose, title, acti
       e.preventDefault()
       e.stopPropagation()
     }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [index, urls.length, onClose, onIndex, zoomTo, reset])
+    win.addEventListener('keydown', onKey, true)
+    return () => win.removeEventListener('keydown', onKey, true)
+  }, [win, index, urls.length, onClose, onIndex, zoomTo, reset])
 
   useEffect(() => {
     const onResize = () => reset()
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [reset])
+    win.addEventListener('resize', onResize)
+    return () => win.removeEventListener('resize', onResize)
+  }, [win, reset])
 
   const zoomed = view && view.s > 1.001
   const btn = 'flex h-9 min-w-9 items-center justify-center rounded-full bg-white/10 px-2 text-white hover:bg-white/25 disabled:opacity-30'
