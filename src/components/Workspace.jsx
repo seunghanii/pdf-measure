@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { getNet } from '../lib/netState'
 import { distance } from '../lib/geometry'
 import { PT_TO_PAPER_MM, UNITS, calibrationInput } from '../lib/units'
 import { TYPE_INFO } from '../lib/measure'
@@ -1574,6 +1575,10 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   }
   const editPages = async (order, { label, focus }) => {
     if (pageBusy || !onReplaceFile) return
+    if (cloud && !getNet().online) {
+      setNotice('인터넷이 끊겨 있어 페이지 편집은 할 수 없어요. 연결되면 다시 해 주세요. (박스·측정은 그대로 고칠 수 있어요)')
+      return
+    }
     setPageBusy('페이지를 바꾸고 있어요…')
     setNotice('')
     let newPdf = null
@@ -1624,6 +1629,10 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   const undoPages = async () => {
     const entry = pageEditUndo(doc.id)
     if (!entry || entry.pdf !== pdfDoc || pageBusy) return
+    if (cloud && !getNet().online) {
+      setNotice('인터넷이 끊겨 있어 페이지 편집은 할 수 없어요. 연결되면 다시 해 주세요. (박스·측정은 그대로 고칠 수 있어요)')
+      return
+    }
     setPageBusy('되돌리고 있어요…')
     setNotice('')
     let newPdf = null

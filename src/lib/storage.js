@@ -313,6 +313,39 @@ export async function textCachePrune(uid, keepIds) {
   if (drop.length) await run('cache', 'readwrite', (c) => drop.forEach((k) => c.delete(k)))
 }
 
+// 이 사용자의 검색 색인 사본 전부 [{ id, index }] (인터넷이 끊겼을 때 모든 도면 검색)
+export async function textCacheAll(uid) {
+  const prefix = `${TEXT_CACHE}${uid}|`
+  const rows = await run('cache', 'readonly', (c) => req2promise(c.getAll(IDBKeyRange.bound(prefix, prefix + '\uffff'))))
+  return rows.filter((r) => r.index).map((r) => ({ id: r.key.slice(prefix.length), index: r.index }))
+}
+
+// ---------- 인터넷 없이 쓰기 (lib/offlineStore.js) ----------
+// 로그인했을 때 서버 것을 받아 둔 사본과 아직 못 보낸 변경. 같은 'cache' 칸에 "@off|..." 로 둠: { key, v }
+const OFF = '@off|'
+export function offGet(key) {
+  return run('cache', 'readonly', (c) => req2promise(c.get(OFF + key))).then((r) => r?.v)
+}
+export function offPut(key, v) {
+  return run('cache', 'readwrite', (c) => {
+    c.put({ key: OFF + key, v })
+  })
+}
+export function offDelete(key) {
+  return run('cache', 'readwrite', (c) => {
+    c.delete(OFF + key)
+  })
+}
+// prefix 로 시작하는 것 전부 [{ key(앞의 @off| 뺀 것), v }]
+export async function offAll(prefix) {
+  const rows = await run('cache', 'readonly', (c) => req2promise(c.getAll(IDBKeyRange.bound(OFF + prefix, OFF + prefix + '\uffff'))))
+  return rows.map((r) => ({ key: r.key.slice(OFF.length), v: r.v }))
+}
+export async function offKeys(prefix) {
+  const keys = await run('cache', 'readonly', (c) => req2promise(c.getAllKeys(IDBKeyRange.bound(OFF + prefix, OFF + prefix + '\uffff'))))
+  return keys.map((k) => k.slice(OFF.length))
+}
+
 // 홈 '이어서 보기' 첫 쪽 그림 (lib/thumbs.js). "@thumb|도면 id": { key, d: data URL, t: 저장 시각 }
 const THUMB_CACHE = '@thumb|'
 
@@ -329,10 +362,10 @@ export function thumbCacheWrite(put, drop = []) {
   })
 }
 
-// keep 에 없는 임시 보관 파일 지우기 (검색 색인 사본·첫 쪽 그림은 따로 정리)
+// keep 에 없는 임시 보관 PDF 지우기 (검색 색인 사본·첫 쪽 그림·오프라인 사본처럼 @ 로 시작하는 것은 따로 정리)
 export async function cachePrune(keep) {
   const keys = await run('cache', 'readonly', (c) => req2promise(c.getAllKeys()))
-  const drop = keys.filter((k) => !keep.has(k) && !String(k).startsWith(TEXT_CACHE) && !String(k).startsWith(THUMB_CACHE))
+  const drop = keys.filter((k) => !keep.has(k) && !String(k).startsWith('@'))
   if (drop.length) await run('cache', 'readwrite', (c) => drop.forEach((k) => c.delete(k)))
 }
 

@@ -7,7 +7,10 @@ import { createCloudStore, MAX_UPLOAD_BYTES } from './lib/cloudStore'
 import { kindList } from './lib/instrument'
 import { EMPTY_LIBRARY, cleanRoles, displayName, forgetDoc, loadOpenFolder, moveDoc, saveOpenFolder, setAlias } from './lib/library'
 import { isExpired, setTrashedDocs, trashDoc, untrashDoc } from './lib/trash'
-import { cloudConfigured, networkHint, signOut, supabase } from './lib/supabase'
+import { cloudConfigured, networkHint, signOut, storedUser, supabase } from './lib/supabase'
+import { SYNCED_EVENT, withOffline } from './lib/offlineStore'
+import OfflineBadge from './components/OfflineBadge'
+import { getNet } from './lib/netState'
 
 // 오류 이름·글 짧게 (원인을 알아볼 수 있게 안내 끝에 붙임)
 const errText = (e) => `${e?.name ?? '오류'}: ${String(e?.message ?? e ?? '').slice(0, 120)}`
@@ -40,17 +43,21 @@ function prefetchWorkspaceWhenIdle() {
 export default function App() {
   // ---------- 로그인 ----------
   // undefined: 확인 중, null: 로그인 안 함 (이 브라우저에만 저장)
-  const [user, setUser] = useState(cloudConfigured ? undefined : null)
+  // 이 브라우저에 로그인 정보가 남아 있으면 서버 확인을 기다리지 않고 바로 시작 (인터넷이 끊겼을 때 세션 늘리기를 30초 가까이 다시 시도해서)
+  const [user, setUser] = useState(() => (cloudConfigured ? (storedUser() ?? undefined) : null))
   const [passwordDialog, setPasswordDialog] = useState(null) // 'recovery' | 'change'
   useEffect(() => {
     if (!cloudConfigured) return
+    // 로그인 정보가 남아 있는데 세션을 못 받으면(인터넷 끊김) 남은 정보로 계속 (연결되면 Supabase 가 알아서 늘림)
+    // 같은 사용자면 객체를 바꾸지 않음 (토큰만 바뀌어도 화면 전체가 다시 그려지지 않게)
+    const keep = (u) => setUser((prev) => (prev && u && prev.id === u.id ? prev : u))
     supabase.auth
       .getSession()
-      .then(({ data }) => setUser(data.session?.user ?? null))
-      .catch(() => setUser(null))
+      .then(({ data }) => keep(data.session?.user ?? storedUser()))
+      .catch(() => keep(storedUser()))
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') setPasswordDialog('recovery')
-      setUser(session?.user ?? null)
+      keep(session?.user ?? (event === 'SIGNED_OUT' ? null : storedUser()))
     })
     return () => data.subscription.unsubscribe()
   }, [])
@@ -59,7 +66,12 @@ export default function App() {
 
   const userId = user?.id ?? null
   // 로그인하면 서버, 아니면 이 브라우저 저장소
-  const store = useMemo(() => (userId ? createCloudStore(supabase, { id: userId }) : localStore), [userId])
+  // 서버 저장소를 감싸서 인터넷이 끊겨도 이 컴퓨터 사본으로 쓰고, 연결되면 쌓인 변경을 보냄 (lib/offlineStore.js)
+  const store = useMemo(() => (userId ? withOffline(createCloudStore(supabase, { id: userId }), userId) : localStore), [userId])
+  // 브라우저가 공간이 모자랄 때 받아 둔 도면을 함부로 지우지 않게
+  useEffect(() => {
+    if (userId) navigator.storage?.persist?.().catch(() => {})
+  }, [userId])
 
   if (user === undefined)
     return (
@@ -173,6 +185,12 @@ function Session({ store, user, onLogout, onChangePassword }) {
       },
     )
   }, [])
+
+  // 끊긴 동안 쌓인 변경을 다 보냈으면 목록·폴더 정보를 서버 것으로 다시 받음
+  useEffect(() => {
+    window.addEventListener(SYNCED_EVENT, refreshRecent)
+    return () => window.removeEventListener(SYNCED_EVENT, refreshRecent)
+  }, [refreshRecent])
 
   // 창으로 돌아오면 (다른 기기에서 바꿨을 수 있는) 폴더 정보와 도면 목록을 다시 받음
   useEffect(() => {
@@ -646,6 +664,8 @@ function Session({ store, user, onLogout, onChangePassword }) {
   // 로그아웃: 탭을 닫아 마지막 변경을 서버에 보낸 뒤 로그아웃
   const logout = useCallback(async () => {
     const s = storeRef.current
+    const { pending, online } = getNet()
+    if (pending && !online && !window.confirm(`아직 서버에 못 보낸 변경이 ${pending}개 있어요. 이 컴퓨터에 남아 있다가 같은 계정으로 다시 로그인하고 인터넷이 연결되면 보내요. 로그아웃할까요?`)) return
     setActiveId(null)
     setDocs([])
     await new Promise((r) => setTimeout(r, 50))
@@ -861,6 +881,7 @@ function Session({ store, user, onLogout, onChangePassword }) {
                 </svg>
                 <span className="hidden sm:inline">PDF 열기</span>
               </button>
+              {user && <OfflineBadge always />}
               <ThemeMenu />
               {cloudConfigured && <AccountMenu user={user} onLogout={logout} onChangePassword={onChangePassword} />}
             </>

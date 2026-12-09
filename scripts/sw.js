@@ -15,6 +15,9 @@ const PREFIX = 'jcp-app-'
 const CACHE = PREFIX + VERSION
 const OCR_CACHE = 'jcp-ocr'
 const INDEX = new URL('./', self.location).href
+// 서버가 'Vary: Origin' 을 붙이면, 나중에 조각을 불러올 때(import(), Origin 머리글이 붙음) 보관본과 안 맞는다고 보고
+// 인터넷으로 가 버려서 끊겼을 때 화면 일부가 안 열림. 주소만 같으면 같은 파일 (이름에 내용 해시가 있음)
+const MATCH = { ignoreVary: true }
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -67,7 +70,7 @@ self.addEventListener('fetch', (event) => {
     return
   }
   // 아이콘·설명 파일 등은 보관함에 있으면 꺼내고 없으면 서버로
-  event.respondWith(caches.match(req).then((hit) => hit || fetch(req)))
+  event.respondWith(caches.match(req, MATCH).then((hit) => hit || fetch(req)))
 })
 
 async function networkFirstPage(req) {
@@ -79,14 +82,14 @@ async function networkFirstPage(req) {
     }
     return res
   } catch (err) {
-    const hit = await caches.match(INDEX)
+    const hit = await caches.match(INDEX, MATCH)
     if (hit) return hit
     throw err
   }
 }
 
 async function cacheFirst(req) {
-  const hit = await caches.match(req)
+  const hit = await caches.match(req, MATCH)
   if (hit) return hit
   const res = await fetch(req)
   if (res.ok) {
@@ -98,7 +101,7 @@ async function cacheFirst(req) {
 
 async function staleWhileRevalidate(req, name) {
   const cache = await caches.open(name)
-  const hit = await cache.match(req)
+  const hit = await cache.match(req, MATCH)
   const fresh = fetch(req)
     .then((res) => {
       if (res.ok) cache.put(req, res.clone())
