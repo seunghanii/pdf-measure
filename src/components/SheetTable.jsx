@@ -1,7 +1,7 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { memo, useMemo, useRef, useState } from 'react'
 import { useWin } from '../lib/win'
 import { colName } from '../lib/excel'
+import ValueFilterMenu, { FunnelIcon } from './ValueFilterMenu'
 import { borderCss, fontStyle, xfLook } from '../lib/xlsx'
 
 const GRID = '1px solid #dadce0' // 엑셀 눈금선
@@ -277,18 +277,9 @@ function SheetTable({ sheet, range, colWidths, onColWidth, filters: filtersProp,
 
 export default memo(SheetTable)
 
-const FunnelIcon = () => (
-  <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true">
-    <path d="M1 1.5h8L6 5.2V8.6L4 7.6V5.2z" fill="currentColor" />
-  </svg>
-)
 
-// 엑셀 필터 목록: 값 찾기, (모두 선택), 값마다 체크, 확인·취소
+// 엑셀 필터 목록: 필터 범위의 이 열 값들(같은 값은 하나로, 개수와 함께)을 ValueFilterMenu 로
 function FilterMenu({ sheet, f, c, pos, picked, rowOk, onApply, onClose }) {
-  const win = useWin()
-  const ref = useRef(null)
-  const [q, setQ] = useState('')
-  // 필터 범위의 이 열 값들 (같은 값은 하나로, 개수와 함께)
   const values = useMemo(() => {
     const count = new Map()
     for (let r = f.r1 + 1; r <= f.r2; r++) {
@@ -299,92 +290,7 @@ function FilterMenu({ sheet, f, c, pos, picked, rowOk, onApply, onClose }) {
     const coll = new Intl.Collator('ko', { numeric: true })
     return [...count].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : coll.compare(a, b)))
   }, [sheet, f, c, rowOk])
-  const [checked, setChecked] = useState(() => new Set(picked ? values.map(([v]) => v).filter((v) => picked.has(v)) : values.map(([v]) => v)))
-  const shown = q.trim() ? values.filter(([v]) => (v || BLANK).toLowerCase().includes(q.trim().toLowerCase())) : values
-  const allOn = shown.length > 0 && shown.every(([v]) => checked.has(v))
-
-  useEffect(() => {
-    const down = (e) => {
-      if (!ref.current?.contains(e.target)) onClose()
-    }
-    const key = (e) => e.key === 'Escape' && onClose()
-    win.addEventListener('pointerdown', down, true)
-    win.addEventListener('keydown', key)
-    return () => {
-      win.removeEventListener('pointerdown', down, true)
-      win.removeEventListener('keydown', key)
-    }
-  }, [win, onClose])
-
-  const toggle = (v) =>
-    setChecked((s) => {
-      const n = new Set(s)
-      if (n.has(v)) n.delete(v)
-      else n.add(v)
-      return n
-    })
-  const toggleAll = () =>
-    setChecked((s) => {
-      const n = new Set(s)
-      for (const [v] of shown) {
-        if (allOn) n.delete(v)
-        else n.add(v)
-      }
-      return n
-    })
-  const apply = () => {
-    // 찾기 중이면 엑셀처럼 찾은 값 안에서 고른 것만
-    const keep = q.trim() ? shown.map(([v]) => v).filter((v) => checked.has(v)) : [...checked]
-    onApply(keep.length === values.length ? null : new Set(keep))
-  }
-
-  return createPortal(
-    <div
-      ref={ref}
-      role="dialog"
-      aria-label={`${colName(c)}열 필터`}
-      className="theme-light fixed z-[60] flex max-h-[80vh] w-58 flex-col rounded-lg bg-surface p-2 text-xs text-ink-700 shadow-lg ring-1 ring-ink-200"
-      style={{ left: pos.x, ...(pos.y != null ? { top: pos.y } : { bottom: pos.bottom }) }}
-    >
-      <input
-        autoFocus
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && apply()}
-        placeholder="값 찾기"
-        className="mb-1.5 rounded-md px-2 py-1 ring-1 ring-ink-200 outline-none focus:ring-brand-400"
-      />
-      <label className="flex cursor-pointer items-center gap-1.5 rounded-md px-1 py-0.5 hover:bg-ink-50">
-        <input type="checkbox" checked={allOn} onChange={toggleAll} />
-        <span className="font-medium">{q.trim() ? '(찾은 값 모두 선택)' : '(모두 선택)'}</span>
-      </label>
-      <div className="max-h-56 overflow-auto border-t border-ink-100 pt-0.5">
-        {shown.map(([v, n]) => (
-          <label key={v} className="flex cursor-pointer items-center gap-1.5 rounded-md px-1 py-0.5 hover:bg-ink-50">
-            <input type="checkbox" checked={checked.has(v)} onChange={() => toggle(v)} />
-            <span className={`min-w-0 flex-1 truncate ${v ? '' : 'text-ink-400'}`}>{v || BLANK}</span>
-            <span className="text-[10px] text-ink-400 tabular-nums">{n}</span>
-          </label>
-        ))}
-        {!shown.length && <div className="px-1 py-2 text-ink-400">찾는 값이 없어요</div>}
-      </div>
-      <div className="mt-1.5 flex items-center gap-1 border-t border-ink-100 pt-1.5">
-        {picked && (
-          <button onClick={() => onApply(null)} className="rounded-md px-2 py-0.5 text-ink-500 hover:bg-ink-100" title="이 열의 필터 풀기">
-            필터 풀기
-          </button>
-        )}
-        <span className="flex-1" />
-        <button onClick={onClose} className="rounded-md px-2 py-0.5 text-ink-600 hover:bg-ink-100">
-          취소
-        </button>
-        <button onClick={apply} disabled={!checked.size} className="rounded-md bg-brand-600 px-2.5 py-0.5 font-medium text-white hover:bg-brand-700 disabled:opacity-40">
-          확인
-        </button>
-      </div>
-    </div>,
-    win.document.body,
-  )
+  return <ValueFilterMenu title={`${colName(c)}열 필터`} values={values} picked={picked} pos={pos} blank={BLANK} className="theme-light" onApply={onApply} onClose={onClose} />
 }
 
 // 칸 하나 하나의 꾸밈을 미리 계산

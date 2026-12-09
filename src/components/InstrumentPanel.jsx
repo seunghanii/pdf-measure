@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { INST_STATUSES, compareTags, doneDates, fmtDay, instDone, downloadInstXlsx, findTags, guessKind, instRows, kindDesc, statusOf, tagKey } from '../lib/instrument'
 import { textHas } from '../lib/textIndex'
 import { equipSearchKey, useEquipFilter } from '../lib/equipFilter'
+import EquipTh, { ClearPicks } from './EquipTh'
 import EquipStatusChips from './EquipStatusChips'
 import { useIndexerStatus } from '../lib/indexer'
 
@@ -214,6 +215,9 @@ function ClickSelect({ value, label, onChange, className, style, children, ...re
 const PAGE = 200 // 한 번에 그리는 줄 수
 
 // ---------- 계기 목록 ----------
+// 정렬은 패널을 닫았다 열어도·다른 도면에서도 그대로 (이 탭 동안)
+let keptSort = null
+
 function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, onSetStatus, onSetKind, onAddKind, kinds = [], onFind }) {
   const [scope, setScope] = useState('doc') // 'doc' 이 도면 | 'all' 모든 도면
   const [noType, setNoType] = useState(false) // Type 이 빈 것만
@@ -256,8 +260,11 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
   }, [others, here])
   const all = useMemo(() => (scope === 'all' ? [...here, ...otherRows] : here).sort(compareTags), [scope, here, otherRows])
 
-  const filter = useEquipFilter(all)
-  const { query, setQuery, status, issueOnly, matched, counts, done } = filter
+  const filter = useEquipFilter(all, { sort: keptSort })
+  const { query, setQuery, status, issueOnly, picks, sort, matched, counts, done } = filter
+  useEffect(() => {
+    keptSort = sort
+  }, [sort])
   const noTypeCount = matched.filter((r) => !r.kind).length
   // 'Type 없음' 으로 거른 채 Type 을 고르면 그 줄이 바로 사라지지 않게: 거르기를 켠 때 빈 줄을 기억
   const [noTypeIds, setNoTypeIds] = useState(null)
@@ -267,7 +274,7 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
   }
   const rows = noType ? filter.rows.filter((r) => !r.kind || noTypeIds?.has(`${r.docId}-${r.id}`)) : filter.rows
   // 줄이 많으면 PAGE 줄씩 그림 (거르기를 바꾸면 처음부터)
-  const sig = [scope, query, status, issueOnly, noType].join('|')
+  const sig = [scope, query, status, issueOnly, noType, JSON.stringify(Object.entries(picks).map(([k, v]) => [k, v && [...v]]))].join('|')
   const [page, setPage] = useState({ sig, n: PAGE })
   const shown = page.sig === sig ? page.n : PAGE
 
@@ -297,7 +304,14 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
               <button
                 key={v}
                 aria-pressed={scope === v}
-                onClick={() => setScope(v)}
+                onClick={() => {
+                  // 도면·쪽 칸은 범위마다 다르니 그 칸 필터는 풀기
+                  if (v !== scope) {
+                    filter.setPick('doc', null)
+                    filter.setPick('page', null)
+                  }
+                  setScope(v)
+                }}
                 className={`px-2 py-1 text-xs font-medium first:rounded-l last:rounded-r ${scope === v ? 'bg-ink-800 text-surface' : 'text-ink-700 hover:bg-ink-100'}`}
               >
                 {l}
@@ -318,6 +332,7 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
               Type 없음 <span className="tabular-nums">{noTypeCount}</span>
             </button>
           )}
+          <ClearPicks filter={filter} size="sm" />
           </EquipStatusChips>
         </div>
         {matched.length > 0 && (
@@ -357,10 +372,10 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
           <table className="w-full min-w-[520px] text-left text-sm">
             <thead className="sticky top-0 bg-ink-50 text-xs text-ink-500">
               <tr>
-                <th className="px-3 py-1.5 font-semibold">Tag. No</th>
-                <th className="px-2 py-1.5 font-semibold">Type</th>
-                <th className="px-2 py-1.5 font-semibold">상태</th>
-                <th className="px-2 py-1.5 font-semibold">{scope === 'all' ? '도면 · 쪽' : '쪽'}</th>
+                <EquipTh filter={filter} col="tag" className="px-3 py-1" />
+                <EquipTh filter={filter} col="kind" className="px-2 py-1" />
+                <EquipTh filter={filter} col="status" className="px-2 py-1" />
+                {scope === 'all' ? <EquipTh filter={filter} col="doc" label="도면 · 쪽" className="px-2 py-1" /> : <EquipTh filter={filter} col="page" className="px-2 py-1" />}
               </tr>
             </thead>
             <tbody>

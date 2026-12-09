@@ -6,6 +6,7 @@ import { compareTags, doneDates, downloadInstXlsx, fmtDay, instDone, statusOf } 
 import { displayName } from '../lib/library'
 import { equipSearchKey, useEquipFilter } from '../lib/equipFilter'
 import EquipStatusChips from './EquipStatusChips'
+import EquipTh, { ClearPicks } from './EquipTh'
 import { useInstList } from '../lib/instList'
 import { useCables } from '../lib/cableSchedule'
 import { mergeByTag, systemOf } from '../lib/progress'
@@ -35,7 +36,6 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
   const [group, setGroup] = useState(prev?.group ?? null) // 진척 현황에서 고른 시스템·도면 { type: 'sys'|'doc', key, label }
   const [missingSys, setMissingSys] = useState(null)
   const [bulkOpen, setBulkOpen] = useState(false)
-  const [kind, setKind] = useState(prev?.kind ?? '')
   const [shown, setShown] = useState(prev?.shown ?? PAGE)
   const scrollRef = useRef(null)
   const scrollTop = useRef(prev?.scrollTop ?? 0)
@@ -65,21 +65,21 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
       }),
     [all],
   )
-  const kinds = useMemo(() => [...new Set(equip.map((r) => r.kind).filter(Boolean))].sort(), [equip])
-
   const base = useMemo(() => {
     const inGroup = (r) => !group || (group.type === 'sys' ? systemOf(r.tag) === group.key : r.cards.some((c) => c.docId === group.key))
-    return group || kind ? equip.filter((r) => inGroup(r) && (!kind || r.kind === kind)) : equip
-  }, [equip, kind, group])
+    return group ? equip.filter(inGroup) : equip
+  }, [equip, group])
   const filter = useEquipFilter(base, {
     query: prev?.query,
     status: prev ? prev.status : initialFilter && initialFilter !== 'issue' && initialFilter !== 'progress' ? initialFilter : null,
     issueOnly: prev ? prev.issueOnly : initialFilter === 'issue',
+    picks: prev?.picks,
+    sort: prev?.sort,
   })
-  const { query, setQuery, status, setStatus, issueOnly, setIssueOnly, matched, rows, done } = filter
+  const { query, setQuery, status, setStatus, issueOnly, setIssueOnly, picks, sort, matched, rows, done } = filter
   useEffect(() => {
-    kept = { filter: initialFilter ?? null, tab, group, query, status, issueOnly, kind, shown, scrollTop: scrollTop.current }
-  }, [initialFilter, tab, group, query, status, issueOnly, kind, shown])
+    kept = { filter: initialFilter ?? null, tab, group, query, status, issueOnly, picks, sort, shown, scrollTop: scrollTop.current }
+  }, [initialFilter, tab, group, query, status, issueOnly, picks, sort, shown])
 
   // 돌아왔을 때 스크롤 되살리기 (목록이 늦게 오면 줄이 생긴 뒤에 한 번)
   useLayoutEffect(() => {
@@ -113,7 +113,6 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
       group ? group.label.replace(/\.pdf$/i, '') : '전체', [
       [group?.type === 'doc' ? '도면' : '시스템', group?.label ?? ''],
       ...filter.conditions,
-      ['Type', kind],
     ])
 
 
@@ -167,7 +166,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
             setGroup(g)
             setStatus(null)
             setIssueOnly(false)
-            setKind('')
+            filter.clearPicks()
             setQuery('')
             setShown(PAGE)
             setTab('list')
@@ -205,16 +204,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
           </span>
         )}
         <EquipStatusChips filter={filter} size="md">
-        {kinds.length > 0 && (
-          <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Type" className="rounded-full border border-ink-200 bg-surface px-3 py-1 text-sm text-ink-700">
-            <option value="">Type 전체</option>
-            {kinds.map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </select>
-        )}
+        <ClearPicks filter={filter} />
         </EquipStatusChips>
       </div>
 
@@ -229,12 +219,12 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
           <table className="w-full min-w-[44rem] border-collapse text-sm">
             <thead className="sticky top-0 z-10 bg-ink-50 text-left text-xs text-ink-500">
               <tr>
-                <th className="px-4 py-2 font-semibold">Tag. No</th>
-                <th className="px-3 py-2 font-semibold">Description</th>
-                <th className="px-3 py-2 font-semibold">Type</th>
-                <th className="px-3 py-2 font-semibold">상태</th>
-                <th className="px-3 py-2 font-semibold">완료</th>
-                <th className="px-3 py-2 font-semibold">도면</th>
+                <EquipTh filter={filter} col="tag" className="px-4 py-1.5" />
+                <EquipTh filter={filter} col="desc" className="px-3 py-1.5" />
+                <EquipTh filter={filter} col="kind" className="px-3 py-1.5" />
+                <EquipTh filter={filter} col="status" className="px-3 py-1.5" />
+                <EquipTh filter={filter} col="date" className="px-3 py-1.5" />
+                <EquipTh filter={filter} col="doc" className="px-3 py-1.5" />
               </tr>
             </thead>
             <tbody>
@@ -296,7 +286,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
           </button>
         )}
       </div>
-      <p className="px-1 text-xs text-ink-400">Tag. No·Description·Type 을 누르면 Equipment 카드가 바로 열려요. 나머지 칸은 그 자리로만 가요. 상태·Type 은 카드에서 바꾸거나 '상태 일괄 변경'으로 한 번에 바꿔요.</p>
+      <p className="px-1 text-xs text-ink-400">칸 이름을 누르면 정렬, ▾ 로 값을 골라 걸러요. Tag. No·Description·Type 을 누르면 Equipment 카드가 바로 열려요. 나머지 칸은 그 자리로만 가요. 상태·Type 은 카드에서 바꾸거나 '상태 일괄 변경'으로 한 번에 바꿔요.</p>
         </>
       )}
 
