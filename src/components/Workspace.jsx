@@ -42,6 +42,7 @@ import { readTagInBox } from '../lib/tagRead'
 import { SYNC_DELAY, applyFields, applyGroup, fetchSource, fieldsJson, groupMates, isSynced, lastJson, markSent, pushGroup, registerDoc, rememberMember, syncFields, unlinkPatch } from '../lib/cardSync'
 import { makeThumb } from '../lib/thumbs'
 import { openCardWindow } from '../lib/win'
+import UndoToast from './UndoToast'
 
 // 메모장은 마크다운 읽는 도구까지 필요할 때만 불러옴
 const MemoPanel = lazy(() => import('./MemoPanel'))
@@ -910,6 +911,14 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
     readNewTag.current = null
     readTag(id)
   }, [measurements, readTag])
+  // 지우기·여러 개 만들기 뒤 화면 아래 '되돌리기' 알림 (components/UndoToast.jsx). Ctrl+Z 도 그대로 됨
+  const [undoToast, setUndoToast] = useState(null) // { text, onUndo, key }
+  const showUndo = useCallback((text, onUndo) => setUndoToast({ text, onUndo, key: Date.now() }), [])
+  const hideUndo = useCallback(() => setUndoToast(null), [])
+  const restoreRef = useRef(null) // restoreItems (아래에서 만듦)
+  useEffect(() => {
+    if (!active) setUndoToast(null) // 다른 탭·홈으로 가면 알림 끝
+  }, [active])
   // 태그 찾기에서 고른 태그 자리마다 계기 카드 만들기 (되돌리기 한 번에 모두 취소)
   const createCards = useCallback(
     (hits) => {
@@ -921,9 +930,10 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
       })
       commit((prev) => [...prev, ...cards])
       setSelectedIds(cards.map((c) => c.id))
-      setNotice(`Equipment ${cards.length}개를 만들었어요. 잘못 만든 것은 Ctrl+Z 로 한 번에 되돌릴 수 있어요.`)
+      const made = new Set(cards.map((c) => c.id))
+      showUndo(`Equipment ${cards.length}개를 만들었어요.`, () => commit((prev) => prev.filter((m) => !made.has(m.id))))
     },
-    [commit, instKinds],
+    [commit, instKinds, showUndo],
   )
 
   // ids: 지울 항목 id 배열 (기준선은 목록에서 따로 지움). 지운 항목은 휴지통으로 (keep: false 면 바로 버림)
@@ -935,8 +945,12 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
       if (keep && gone.length) setTrash((tr) => pushItems(tr, gone))
       commit((prev) => prev.filter((m) => !del.has(m.id)))
       setSelectedIds((s) => s.filter((id) => !del.has(id)))
+      if (keep && gone.length) {
+        const ids = gone.map((m) => m.id)
+        showUndo(gone.length === 1 ? `"${gone[0].name}" 항목을 지웠어요.` : `항목 ${gone.length}개를 지웠어요.`, () => restoreRef.current?.(ids))
+      }
     },
-    [commit],
+    [commit, showUndo],
   )
 
   // ---------- 항목 복사·붙여넣기 (Ctrl/Cmd+C, X, V) — lib/itemClipboard.js ----------
@@ -1097,6 +1111,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
     },
     [commit],
   )
+  restoreRef.current = restoreItems
   // 휴지통에서 완전히 지우기 (ids 가 없으면 휴지통 비우기)
   const purgeTrash = useCallback((ids) => {
     if (!ids) return setTrash([])
@@ -2051,6 +2066,7 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
           onConfirm={applyCalibration}
         />
       )}
+      <UndoToast key={undoToast?.key} toast={undoToast} onDone={hideUndo} />
     </ImageSource.Provider>
     </>
   )
