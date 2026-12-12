@@ -1,5 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { getNet } from '../lib/netState'
+import { getCardDock, setDocked, useCardDock } from '../lib/cardDock'
 import { distance } from '../lib/geometry'
 import { PT_TO_PAPER_MM, UNITS, calibrationInput } from '../lib/units'
 import { TYPE_INFO } from '../lib/measure'
@@ -717,7 +719,9 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   // ---------- 도면 없이 카드만 (Equipment 목록에서 누름) ----------
   // 이 도면 탭을 보고 있으면 그 자리로 가지 않고 카드만 엶. 안 보고 있으면(홈·다른 탭) 화면 위에 띄워 둔 카드로 보여 줌.
   // outCards [{ id, x, y }] 화면(창) 기준 px. 이 탭으로 오면 도면 위 띄워 둔 카드로 넘김
+  // { id, dock: true } 는 홈 Equipment 목록 오른쪽 칸 카드 (lib/cardDock.js, 칸에 한 번에 하나)
   const [outCards, setOutCards] = useState([])
+  const cardDock = useCardDock()
   useEffect(() => {
     if (!cardReq) return
     const m = measurementsRef.current.find((x) => x.id === cardReq.itemId && x.type === 'memo' && !x.hidden)
@@ -725,6 +729,11 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
     if (active) return openMemoAt(m.id, null, null, { force: true })
     const pop = popoutsRef.current.find((p) => p.id === m.id)
     if (pop) return pop.win.focus()
+    if (cardReq.dock && getCardDock().el) {
+      setDocked({ docId: doc.id, itemId: m.id })
+      setOutCards((cs) => [...cs.filter((c) => !c.dock && c.id !== m.id), { id: m.id, dock: true }])
+      return
+    }
     setOutCards((cs) => {
       if (cs.some((c) => c.id === m.id)) return [...cs.filter((c) => c.id !== m.id), cs.find((c) => c.id === m.id)]
       const w = Math.min(420, window.innerWidth - 24)
@@ -736,12 +745,19 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   // 이 탭으로 오면 띄워 둔 카드로 (자리는 도면 칸 안으로)
   useEffect(() => {
     if (!active || !outCards.length) return
-    setFloats((fs) => [...fs.filter((f) => !outCards.some((c) => c.id === f.id)), ...outCards.map((c) => ({ id: c.id, x: Math.max(12, c.x - 24), y: Math.max(56, c.y - 96) }))])
+    const moved = outCards.filter((c) => !c.dock)
+    setFloats((fs) => [...fs.filter((f) => !moved.some((c) => c.id === f.id)), ...moved.map((c) => ({ id: c.id, x: Math.max(12, c.x - 24), y: Math.max(56, c.y - 96) }))])
+    if (outCards.some((c) => c.dock) && getCardDock().docked?.docId === doc.id) setDocked(null)
     setOutCards([])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active])
   // 지워졌거나 숨긴 카드는 뺌. 카드만 보려고 뒤에서 연 도면은 카드를 다 닫으면 닫음
-  const outLive = outCards.filter((c) => measurements.some((m) => m.id === c.id && m.type === 'memo' && !m.hidden))
+  // 칸 카드는 칸이 사라졌거나(목록을 떠남) 다른 카드로 바뀌면 뺌
+  const outLive = outCards.filter(
+    (c) =>
+      measurements.some((m) => m.id === c.id && m.type === 'memo' && !m.hidden) &&
+      (!c.dock || (cardDock.el && cardDock.docked?.docId === doc.id && cardDock.docked.itemId === c.id)),
+  )
   const hadOut = useRef(false)
   useEffect(() => {
     if (outLive.length) hadOut.current = true
@@ -755,7 +771,11 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   useEffect(() => {
     if (active) hadOut.current = false
   }, [active])
-  const closeOut = (id) => setOutCards((cs) => cs.filter((c) => c.id !== id))
+  const closeOut = (id) => {
+    const d = getCardDock().docked
+    if (d?.docId === doc.id && d.itemId === id) setDocked(null)
+    setOutCards((cs) => cs.filter((c) => c.id !== id))
+  }
   // 띄운 카드의 '자리': 새 창은 그대로, 오른쪽·아래는 이 도면을 열고 그 자리에
   const placeOut = (id, next, rect) => {
     if (next === 'window') {
@@ -1521,16 +1541,16 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
   })
 
   // 도면 없이 띄운 카드 (이 탭을 안 볼 때만, 화면 위 고정)
-  const outJsx = !active && outLive.length > 0 && (
-    <div className="pointer-events-none fixed inset-0 z-40 *:pointer-events-auto">
-      {outLive.map((c) => {
+  const outCard = (c) => {
         const m = measurements.find((x) => x.id === c.id)
         return (
           <Suspense key={`out-${c.id}`} fallback={null}>
             <MemoPanel
+              key={c.id}
               memo={m}
               others={[]}
-              float={c}
+              float={c.dock ? undefined : c}
+              docked={!!c.dock}
               onMove={(pos) => setOutCards((cs) => cs.map((x) => (x.id === c.id ? { ...x, ...pos } : x)))}
               onPlace={(next, rect) => placeOut(c.id, next, rect)}
               onFront={() => setOutCards((cs) => (cs[cs.length - 1]?.id === c.id ? cs : [...cs.filter((x) => x.id !== c.id), c]))}
@@ -1567,8 +1587,14 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
             />
           </Suspense>
         )
-      })}
-    </div>
+  }
+  const outFloats = outLive.filter((c) => !c.dock)
+  const outDocked = outLive.find((c) => c.dock)
+  const outJsx = !active && (
+    <>
+      {outFloats.length > 0 && <div className="pointer-events-none fixed inset-0 z-40 *:pointer-events-auto">{outFloats.map(outCard)}</div>}
+      {outDocked && cardDock.el && createPortal(outCard(outDocked), cardDock.el)}
+    </>
   )
 
   // 탭을 바꿔도 새 창 카드가 다시 그려지지 않게 늘 같은 자리(맨 앞)에 둠

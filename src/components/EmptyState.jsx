@@ -157,7 +157,7 @@ export default function EmptyState({
 
       {view === 'equip' && (
         <Suspense fallback={<p className="py-12 text-center text-sm text-ink-400">Equipment 표 준비 중…</p>}>
-          <HomeEquipment key={equipFilter ?? ''} list={list} library={library} store={store} initialFilter={equipFilter} onOpenRow={openRow} onOpenCard={(doc, row) => onOpenCard?.(doc, row.id)} openIds={openIds} onRefresh={onRefresh} />
+          <HomeEquipment key={equipFilter ?? ''} list={list} library={library} store={store} initialFilter={equipFilter} onOpenRow={openRow} onOpenCard={(doc, row) => onOpenCard?.(doc, row.id, { dock: true })} openIds={openIds} onRefresh={onRefresh} />
         </Suspense>
       )}
 

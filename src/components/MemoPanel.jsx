@@ -49,7 +49,8 @@ function loadBottomH() {
 // onPlace(next, rect, parentRect) 로 Workspace 가 옮김. 오른쪽/아래는 모든 카드 공통 설정(memoDock).
 // float {x, y} 가 있으면 띄워 둔 카드: 그 자리(부모 기준 px)에 떠 있고 머리줄을 끌어 옮김(onMove), 누르면 맨 앞으로(onFront)
 // popout 이면 새 창 안의 카드 (창 가득)
-export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, onDelete, onOpenLink, onPickLink, store, library, docId, onNotice, kinds, onAddKind, backlinks, tagReading, onReadTag, onPlace, float, onMove, onFront, popout, syncMates, onImportCard, onUnlinkCard, otherDocs, allItems, docName, onSetDocType, onSetDocRoles }) {
+// docked 면 홈 Equipment 목록 오른쪽 칸 안의 카드 (칸 가득, 자리 메뉴 대신 '새 창' 단추 하나)
+export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, onDelete, onOpenLink, onPickLink, store, library, docId, onNotice, kinds, onAddKind, backlinks, tagReading, onReadTag, onPlace, float, onMove, onFront, popout, docked, syncMates, onImportCard, onUnlinkCard, otherDocs, allItems, docName, onSetDocType, onSetDocRoles }) {
   // 예전(사진을 아래 칸에 모아 둔) 메모는 처음 열 때 사진을 글 끝으로 옮김
   const [migrated] = useState(() => migrateMemo(memo))
   const [initialText, setInitialText] = useState(() => migrated?.text ?? memo.text ?? '')
@@ -65,7 +66,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
   const [size, setSize] = useState(loadSize) // { w, h } px, 없으면 기본 크기
   const [bottomH, setBottomH] = useState(loadBottomH) // 아래 자리 높이 px, 없으면 기본
   const dock = useMemoDock() // 'right' | 'bottom' (모든 메모 공통)
-  const bottom = dock === 'bottom' && !float && !popout
+  const bottom = dock === 'bottom' && !float && !popout && !docked
   const place = popout ? 'window' : float ? 'float' : dock // 지금 카드 자리 (PlaceMenu)
   const panelRef = useRef(null)
   const editorRef = useRef(null)
@@ -322,7 +323,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
     <div
       ref={panelRef}
       style={
-        popout
+        popout || docked
           ? undefined
           : float
           ? { left: float.x, top: float.y, width: size?.w, height: size?.h, maxHeight: `calc(100% - ${float.y + 12}px)` }
@@ -333,7 +334,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
               : undefined
       }
       className={`flex min-w-0 flex-col overflow-hidden bg-surface ${
-        popout
+        popout || docked
           ? 'relative h-full w-full'
           : `absolute z-20 rounded-xl border border-ink-200 shadow-xl ${float
           ? `max-w-[calc(100%-1.5rem)] ${size ? '' : 'w-[400px]'}`
@@ -394,7 +395,21 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
           </svg>
           {memo.inst ? '' : 'Equipment'}
         </button>
-        {onPlace && (
+        {onPlace && docked ? (
+          <button
+            onClick={() => {
+              flush()
+              onPlace('window', panelRef.current?.getBoundingClientRect())
+            }}
+            className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+            title="새 창으로 띄우기 (다른 화면에 두기)"
+            aria-label="새 창으로 띄우기"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {PLACES[3].icon}
+            </svg>
+          </button>
+        ) : onPlace && (
           <PlaceMenu
             place={place}
             onPick={(next) => {
@@ -583,7 +598,7 @@ export default function MemoPanel({ memo, others, onSwitch, onChange, onClose, o
 
       {/* 크기 조절 손잡이. 오른쪽: 왼쪽 변, 아래 변, 왼쪽 아래 모서리 / 아래: 위 변
           아이패드 등 터치: 손가락으로 잡기 쉽게 넓히고(pointer-coarse), 끄는 동안 화면이 스크롤되지 않게(touch-none) */}
-      {popout ? null : bottom ? (
+      {popout || docked ? null : bottom ? (
         <div
           onPointerDown={startResizeBottom}
           className="absolute top-0 right-0 left-0 z-10 flex h-2 cursor-ns-resize touch-none justify-center pointer-coarse:h-5"

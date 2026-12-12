@@ -14,6 +14,7 @@ import HomeProgress from './HomeProgress'
 import MissingTags from './MissingTags'
 import { StatusChip } from './StatusMark'
 import UndoToast from './UndoToast'
+import { loadDockW, saveDockW, setDockEl, setDocked, useCardDock } from '../lib/cardDock'
 
 const InstListDialog = lazy(() => import('./InstListDialog'))
 const CableScheduleDialog = lazy(() => import('./CableScheduleDialog'))
@@ -98,6 +99,38 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
     if (kept) kept.scrollTop = scrollTop.current
   }
 
+  // 오른쪽 카드 칸: 줄을 누르면 카드가 여기 뜸 (lib/cardDock.js). 칸이 사라지면 칸 카드도 닫힘
+  const dockState = useCardDock()
+  const docked = dockState.docked
+  const dockRef = useCallback((el) => {
+    setDockEl(el)
+    if (!el) setDocked(null)
+  }, [])
+  const rowBoxRef = useRef(null)
+  const [dockW, setDockW] = useState(loadDockW) // px, 없으면 1/3
+  const startDockResize = (e) => {
+    if (e.button > 0) return
+    e.preventDefault()
+    const box = rowBoxRef.current?.getBoundingClientRect()
+    if (!box) return
+    let w = dockW
+    const move = (ev) => {
+      w = Math.round(Math.min(box.width * 0.75, Math.max(320, box.right - ev.clientX)))
+      setDockW(w)
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      document.body.style.cursor = ''
+      saveDockW(w)
+    }
+    document.body.style.cursor = 'ew-resize'
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+
   const [choice, setChoice] = useState(null) // 같은 Tag 카드가 여러 곳: 고르기 { rows, synced, card, x, y }
 
   // 카드 하나 열기: 도면 칸이면 그 도면 자리로 가서 카드도, 나머지는 도면 없이 카드만 (숨긴 카드는 도면에서 자리만)
@@ -131,7 +164,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
 
 
   return (
-    <div className="mx-auto flex w-full max-w-[100rem] min-h-0 flex-col gap-4">
+    <div className={`mx-auto flex w-full max-w-[100rem] min-h-0 flex-col gap-4 ${docked && tab === 'list' ? 'flex-1' : ''}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-1 text-lg font-semibold tracking-tight text-ink-900">Equipment</h2>
         <div className="flex rounded-xl bg-ink-100 p-0.5" role="tablist" aria-label="Equipment 화면">
@@ -222,7 +255,8 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
         </EquipStatusChips>
       </div>
 
-      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 overflow-auto rounded-xl bg-surface shadow-xs ring-1 ring-ink-200">
+      <div ref={rowBoxRef} className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
+      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 min-w-0 flex-1 overflow-auto rounded-xl bg-surface shadow-xs ring-1 ring-ink-200">
         {all.length === 0 ? (
           <p className="px-4 py-12 text-center text-sm text-ink-500">
             아직 Equipment 가 없어요. 도면을 열고 위 <b>Equipment</b> 모드에서 박스를 그리거나 Tag 찾기로 만들어요.
@@ -247,7 +281,12 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
                 const dated = doneDates(r.done ?? instDone(r))
                 const lastDone = dated[dated.length - 1]
                 return (
-                  <tr key={`${r.docId}-${r.id}`} onClick={(e) => openCard(r, e)} className="group/row cursor-pointer border-t border-ink-100 hover:bg-brand-50/50" title={cardTip}>
+                  <tr
+                    key={`${r.docId}-${r.id}`}
+                    onClick={(e) => openCard(r, e)}
+                    aria-selected={docked ? r.cards.some((c) => c.docId === docked.docId && c.id === docked.itemId) : undefined}
+                    className="group/row cursor-pointer border-t border-ink-100 hover:bg-brand-50/50 aria-selected:bg-brand-50"
+                    title={cardTip}>
                     <td className="px-4 py-2 font-mono text-[13px] whitespace-nowrap text-ink-900">
                       <button type="button" className="rounded-md text-left group-hover/row:text-brand-700 group-hover/row:underline focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:outline-none" aria-label={`${r.tag || 'Tag 없음'} 카드 열기`}>
                         {r.tag || <span className="text-ink-400">(Tag 없음)</span>}
@@ -297,7 +336,25 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
           </button>
         )}
       </div>
-      <p className="px-1 text-xs text-ink-400">칸 이름을 누르면 정렬, ▾ 로 값을 골라 걸러요. 줄을 누르면 도면은 안 띄우고 Equipment 카드만 바로 열려요. 도면 칸을 누르면 그 도면 자리로 가서 카드를 열어요. 상태·Type 은 카드에서 바꾸거나 '상태 일괄 변경'으로 한 번에 바꿔요.</p>
+      {/* 오른쪽 카드 칸: 늘 두고(카드가 바로 들어오게) 카드가 없으면 숨김. 왼쪽 변을 끌어 넓이, 두 번 누르면 1/3 */}
+      <aside
+        className={`relative min-h-80 shrink-0 overflow-hidden rounded-xl bg-surface shadow-xs ring-1 ring-ink-200 max-lg:h-[60%] max-lg:w-full! ${docked ? 'flex flex-col' : 'hidden'}`}
+        style={{ width: dockW ?? '33%' }}
+        aria-label="Equipment 카드"
+      >
+        <div
+          onPointerDown={startDockResize}
+          onDoubleClick={() => {
+            setDockW(null)
+            saveDockW(null)
+          }}
+          className="absolute top-0 bottom-0 left-0 z-30 w-2 cursor-ew-resize touch-none hover:bg-brand-200/60 max-lg:hidden pointer-coarse:w-4"
+          title="끌어서 넓이 조절 (두 번 누르면 1/3)"
+        />
+        <div ref={dockRef} className="flex min-h-0 flex-1 flex-col" />
+      </aside>
+      </div>
+      <p className="px-1 text-xs text-ink-400">칸 이름을 누르면 정렬, ▾ 로 값을 골라 걸러요. 줄을 누르면 도면은 안 띄우고 오른쪽 칸에 Equipment 카드가 열려요(칸 왼쪽 변을 끌어 넓이 조절). 도면 칸을 누르면 그 도면 자리로 가서 카드를 열어요. 상태·Type 은 카드에서 바꾸거나 '상태 일괄 변경'으로 한 번에 바꿔요.</p>
         </>
       )}
 
