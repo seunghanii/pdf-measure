@@ -616,10 +616,10 @@ function Session({ store, user, onLogout, onChangePassword }) {
 
   // ---------- 도면 없이 Equipment 카드만 띄우기 (Equipment 목록에서 누름) ----------
   // 열린 도면이면 그 Workspace 가 카드를 띄움(보고 있는 탭이면 그 자리로 안 가고 카드만). 안 열렸으면 탭 줄에 안 보이게 뒤에서 열고 띄움
-  const [cardReq, setCardReq] = useState(null) // { docId, itemId, nonce }
+  const [cardReq, setCardReq] = useState(null) // { docId, itemId, dock: 홈 Equipment 목록 오른쪽 칸에, nonce }
   const [cardOpening, setCardOpening] = useState(false)
   const openCardOnly = useCallback(
-    async (item, itemId) => {
+    async (item, itemId, { dock = false } = {}) => {
       if (!item?.id || !itemId) return
       if (!docsRef.current.some((d) => d.id === item.id)) {
         setCardOpening(true)
@@ -629,7 +629,7 @@ function Session({ store, user, onLogout, onChangePassword }) {
           setCardOpening(false)
         }
       }
-      setCardReq({ docId: item.id, itemId, nonce: Date.now() })
+      setCardReq({ docId: item.id, itemId, dock, nonce: Date.now() })
     },
     [openRecent],
   )
