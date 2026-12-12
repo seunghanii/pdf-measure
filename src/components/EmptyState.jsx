@@ -8,6 +8,8 @@ import { TRASH_DAYS, daysLeft, leftLabel } from '../lib/trash'
 
 // Equipment 표는 그 화면을 열 때 불러옴
 const HomeEquipment = lazy(() => import('./HomeEquipment'))
+// 사진첩도 열 때 불러옴
+const HomeAlbum = lazy(() => import('./HomeAlbum'))
 
 const STEPS = [
   { n: 1, title: '도면 열기', text: '위 칸이나 오른쪽 위 PDF 열기를 누르거나, PDF 파일을 화면 어디든 끌어다 놓으세요.' },
@@ -35,7 +37,7 @@ export default function EmptyState({
   showLogin,
   store,
   onMigrated,
-  view = 'home', // 홈 안 화면: 'home' 현황판 | 'equip' Equipment | 'docs' 도면 폴더 | 'calendar' 달력
+  view = 'home', // 홈 안 화면: 'home' 현황판 | 'equip' Equipment | 'docs' 도면 폴더 | 'photos' 사진첩 | 'calendar' 달력
   onView,
   equipFilter, // Equipment 화면을 열 때 거를 상태 ('issue' 포함)
   onSearch, // 찾기 창 열기
@@ -155,6 +157,12 @@ export default function EmptyState({
       {view === 'equip' && (
         <Suspense fallback={<p className="py-12 text-center text-sm text-ink-400">Equipment 표 준비 중…</p>}>
           <HomeEquipment key={equipFilter ?? ''} list={list} library={library} store={store} initialFilter={equipFilter} onOpenRow={openRow} openIds={openIds} onRefresh={onRefresh} />
+        </Suspense>
+      )}
+
+      {view === 'photos' && (
+        <Suspense fallback={<p className="py-12 text-center text-sm text-ink-400">사진첩 준비 중…</p>}>
+          <HomeAlbum library={library} onUpdateLibrary={onUpdateLibrary} store={store} />
         </Suspense>
       )}
 

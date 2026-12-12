@@ -5,8 +5,10 @@
 // parent: 하위 폴더일 때 상위 폴더 id (없으면 맨 위). 예전 폴더는 parent 가 없어 그대로 맨 위에 보입니다.
 // trash: 휴지통에 넣은 도면 { [도면 id]: { at, name } } (lib/trash.js)
 // revOf / revCur: 개정판으로 바꾼 도면의 파일 id 연결 (lib/revision.js)
+// album: 홈 '사진' 칸의 사진첩 폴더·사진 목록 (lib/album.js)
 import { normalizeDocTrash } from './trash'
 import { forgetRevisions, normalizeRevMaps } from './revision'
+import { normalizeAlbum } from './album'
 
 export const FOLDER_COLORS = [
   { id: 'blue', label: '파랑', hex: '#3b82f6' },
@@ -70,6 +72,7 @@ export function normalizeLibrary(lib) {
   const docTypes = {}
   for (const [doc, role] of Object.entries(lib?.docTypes ?? {})) if (typeof role === 'string' && role.trim()) docTypes[doc] = role.trim().slice(0, 30)
   if (Object.keys(docTypes).length) out.docTypes = docTypes
+  if (lib?.album) out.album = normalizeAlbum(lib.album)
   return out
 }
 
@@ -237,6 +240,8 @@ export function mergeLibrary(target, source, docIds) {
   const docTypes = { ...(target.docTypes ?? {}) }
   for (const id of docIds) if (source.docTypes?.[id] && !docTypes[id]) docTypes[id] = source.docTypes[id]
   if (Object.keys(docTypes).length) merged.docTypes = docTypes
+  // 사진첩은 서버 쪽 것 그대로 (로그인 전 브라우저 사진은 옮기지 않음)
+  if (target.album) merged.album = target.album
   return merged
 }
 

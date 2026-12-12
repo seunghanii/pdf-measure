@@ -9,6 +9,8 @@ import { isImageFile, newImageId, prepareImage, rememberImage, useImageUrl } fro
 import { resolveFile } from '../lib/revision'
 import { drawingNo, sameNumberDocs } from '../lib/drawingNo'
 import BoxIcon from './BoxIcon'
+import AlbumPicker from './AlbumPicker'
+import { ALBUM_DOC, albumOf } from '../lib/album'
 
 // 연결할 사진은 메모 사진처럼 자세히 보이게 긴 변 2400px 로 줄여 이 도면 사진 저장소에 둠
 const LINK_PHOTO_SIDE = 2400
@@ -38,6 +40,7 @@ export default function LinkPicker({ store, currentId, currentName, library, onI
   const fileRef = useRef(null)
   const [dropping, setDropping] = useState(false) // 컴퓨터의 파일을 이 창 위로 끌고 있음
   const [already, setAlready] = useState(null) // 고른 PDF 가 이미 올라가 있던 도면 { id, name }
+  const [albumOpen, setAlbumOpen] = useState(false) // 사진첩에서 가져오기 창
 
   // 이 창이 떠 있는 동안 끌어 온 파일은 여기서만 받음: 앱 전체의 "PDF 열기" 끌어놓기(탭 열기)와
   // 도면에 사진 넣기로 넘어가지 않게 전파를 멈춤. 창 바깥 어두운 곳에 놓아도 올리기로 받음.
@@ -137,6 +140,28 @@ export default function LinkPicker({ store, currentId, currentName, library, onI
     } catch (e) {
       console.warn(e)
       setUpload({ file: null, folder: '', error: '사진을 올리지 못했어요. JPG·PNG 사진인지, 인터넷 연결을 확인해 주세요.' })
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  // 사진첩 사진: 이 도면 사진 저장소로 한 벌 복사해서 연결 (사진첩에서 지우거나 옮겨도 카드 사진은 그대로)
+  const addAlbumPhoto = async (p) => {
+    setAlbumOpen(false)
+    if (photoBusy) return
+    setPhotoBusy(true)
+    setUpload(null)
+    try {
+      const blob = await store.getImage(ALBUM_DOC, p.id)
+      if (!blob) throw new Error('album photo missing')
+      const id = newImageId()
+      rememberImage(id, blob)
+      await store.saveImage(currentId, id, blob)
+      setPhoto({ id, name: p.name, w: p.w, h: p.h })
+      setPicked(null)
+    } catch (e) {
+      console.warn(e)
+      setUpload({ file: null, folder: '', error: '사진첩 사진을 가져오지 못했어요. 인터넷 연결을 확인해 주세요.' })
     } finally {
       setPhotoBusy(false)
     }
@@ -315,17 +340,32 @@ export default function LinkPicker({ store, currentId, currentName, library, onI
               </div>
             ) : (
               <>
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="mt-2 flex items-center justify-center gap-1.5 rounded-md border border-dashed border-ink-300 px-3 py-2 text-sm font-medium text-brand-700 hover:border-brand-400 hover:bg-brand-50"
-                >
-                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4" />
-                  </svg>
-                  {onImportFile ? '컴퓨터에서 PDF·사진 올리기' : '컴퓨터에서 사진 올리기'}
-                  <span className="font-normal text-ink-400">(끌어 놓기·Ctrl+V 도 돼요)</span>
-                </button>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    className="flex min-w-0 flex-1 basis-56 flex-wrap items-center justify-center gap-x-1.5 rounded-md border border-dashed border-ink-300 px-3 py-2 text-sm font-medium text-brand-700 hover:border-brand-400 hover:bg-brand-50 pointer-coarse:py-3"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4" />
+                    </svg>
+                    {onImportFile ? '컴퓨터에서 PDF·사진 올리기' : '컴퓨터에서 사진 올리기'}
+                    <span className="font-normal text-ink-400">(끌어 놓기·Ctrl+V 도 돼요)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAlbumOpen(true)}
+                    title="홈 사진 칸의 사진첩에서 골라 연결"
+                    className="flex flex-1 basis-40 items-center justify-center gap-1.5 rounded-md border border-ink-300 px-3 py-2 text-sm font-medium text-ink-700 hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 pointer-coarse:py-3"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" />
+                      <circle cx="12" cy="13" r="3.5" />
+                    </svg>
+                    사진첩에서 가져오기
+                    {albumOf(lib).photos.length > 0 && <span className="font-normal text-ink-400 tabular-nums">{albumOf(lib).photos.length}</span>}
+                  </button>
+                </div>
                 {upload?.error && <div className="mt-1 text-xs text-danger-600">{upload.error}</div>}
               </>
             )}
@@ -440,6 +480,7 @@ export default function LinkPicker({ store, currentId, currentName, library, onI
             연결
           </button>
         </div>
+      {albumOpen && <AlbumPicker library={lib} store={store} onClose={() => setAlbumOpen(false)} onPick={addAlbumPhoto} />}
     </Dialog>
   )
 }

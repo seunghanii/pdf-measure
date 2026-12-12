@@ -118,7 +118,7 @@ function Session({ store, user, onLogout, onChangePassword }) {
   const [loading, setLoading] = useState(false)
   const [restored, setRestored] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false) // 찾기·명령 창 (⌘K / Ctrl+K)
-  // 홈 안 화면: 'home' 현황판 | 'equip' Equipment | 'docs' 도면 폴더 | 'calendar' 달력 (이 탭 동안만 기억)
+  // 홈 안 화면: 'home' 현황판 | 'equip' Equipment | 'docs' 도면 폴더 | 'photos' 사진첩 | 'calendar' 달력 (이 탭 동안만 기억)
   const [homeView, setHomeView] = useState(() => {
     try {
       return sessionStorage.getItem('pdf-measure:home-view') || 'home'
@@ -722,6 +722,7 @@ function Session({ store, user, onLogout, onChangePassword }) {
       { id: 'home', label: '홈 현황판', icon: 'M3 11l9-7 9 7v9H3z', run: home('home') },
       { id: 'equip', label: 'Equipment 화면', hint: '모든 도면 Equipment 표', words: '진척 상태 issue', icon: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01', run: home('equip') },
       { id: 'docs', label: '도면 폴더', words: '폴더 휴지통', icon: 'M3 6h6l2 2h10v11H3z', run: home('docs') },
+      { id: 'photos', label: '사진첩', words: '사진 현장 명판 photo', icon: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3 3 0 100 6 3 3 0 000-6z', run: home('photos') },
       { id: 'calendar', label: '달력', words: '일정 휴무', icon: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', run: home('calendar') },
       {
         id: 'open',
