@@ -121,6 +121,31 @@ export function withOffline(inner, uid) {
     const v = await offGet(K.st(id))
     return v && typeof v.json === 'string' && Object.keys(v).length === 1 ? JSON.parse(v.json) : v
   }
+  // 이 컴퓨터 사본이 서버 저장 시각 at 과 같은 판이면 그 측정값, 아니면 undefined.
+  // 도면을 열 때 큰 측정값(최대 1MB 가까이)을 서버에서 다시 받지 않으려고 씀. keepDoc 과 같은 줄에 세워 meta·측정값이 어긋난 순간을 읽지 않음
+  const sameCopy = (id, at) =>
+    serial(id, async () => {
+      if (at == null) return undefined
+      const m = await offGet(K.meta(id))
+      if (!m?.updatedAt || Date.parse(m.updatedAt) !== Date.parse(at)) return undefined
+      return readSt(id)
+    }).catch(() => undefined)
+  // 측정값 없이 받은 서버 줄(rec.state 가 undefined)에 측정값을 채움: 같은 판 사본이 있으면 사본, 없으면 서버에서
+  const fillState = async (rec) => {
+    if (!rec || rec.state !== undefined) {
+      keepDoc(rec)
+      return rec
+    }
+    const local = await sameCopy(rec.id, rec.updatedAt)
+    if (local !== undefined) {
+      keepDoc(rec) // 줄 정보(열어 본 시각 등)만 고침, 측정값 사본은 그대로
+      return { ...rec, state: local }
+    }
+    const row = await inner.getState(rec.id)
+    const full = row ? { ...rec, state: row.state, updatedAt: row.updatedAt, size: row.size } : { ...rec, state: null }
+    keepDoc(full)
+    return full
+  }
   const patchRecentCopy = (fn) =>
     serial('recent', async () => {
       const list = await offGet(K.recent)
@@ -359,8 +384,8 @@ export function withOffline(inner, uid) {
       })
       if (blob) await offPut(K.img(im.id), blob)
     }
-    // 검색 색인 (받아서 이 컴퓨터에 둠)
-    await inner.listTextIndexes()
+    // 검색 색인 (없거나 바뀐 것만 받아서 이 컴퓨터에 둠)
+    await inner.syncTextIndexes()
   }
 
   // 측정값 사본 (+ 아직 못 보낸 것)
@@ -384,9 +409,8 @@ export function withOffline(inner, uid) {
       const go = has('new', id) ? (fn, fallback) => fallback() : attempt
       return go(
         async () => {
-          const rec = await inner.rememberFile(id, file)
-          keepDoc(rec)
-          return rec
+          const rec = await inner.rememberFile(id, file, { withState: false })
+          return fillState(rec)
         },
         async () => {
           const doc = await localDoc(id)
@@ -417,11 +441,7 @@ export function withOffline(inner, uid) {
         if (doc) return { ...doc, lastOpened: Date.now() }
       }
       return attempt(
-        async () => {
-          const rec = await inner.touchFile(id)
-          keepDoc(rec)
-          return rec
-        },
+        async () => fillState(await inner.touchFile(id, { withState: false })),
         async () => {
           const doc = await localDoc(id)
           if (!doc) throw missing()
@@ -460,6 +480,11 @@ export function withOffline(inner, uid) {
       }
       return attempt(
         async () => {
+          // 저장 시각만 먼저 보고, 이 컴퓨터 사본이 같은 판이면 측정값은 받지 않음
+          const head = await inner.peekState(id)
+          if (!head) return null
+          const local = await sameCopy(id, head.updatedAt)
+          if (local !== undefined) return { state: local, updatedAt: head.updatedAt, size: head.size }
           const row = await inner.getState(id)
           if (row) keepDoc({ id, state: row.state, updatedAt: row.updatedAt })
           return row

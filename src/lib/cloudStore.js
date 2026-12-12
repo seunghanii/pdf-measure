@@ -13,7 +13,7 @@
 // 홈 메모장 글도 특별한 한 줄(file_key = NOTE_KEY)의 state 에 { text, at } 로 보관. 달력 일정은 CAL_KEY 줄에 { events, at }.
 // 특별한 줄은 모두 size 가 0 이라 실제 도면(size > 0)과 구분됩니다.
 import { diffState } from './statePatch'
-import { cacheDelete, cacheGet, cachePrune, cachePut, summarize, SUMMARY_VERSION, textCacheDelete, textCacheGet, textCachePrune, textCachePut } from './storage'
+import { cacheDelete, cacheGet, cachePrune, cachePut, offGet, offPut, summarize, SUMMARY_VERSION, textCacheDelete, textCacheGet, textCachePrune, textCachePut } from './storage'
 import { normalizeLibrary } from './library'
 import { loadLocalNote, normalizeNote, saveLocalNote } from './homeNote'
 import { loadLocalCal, normalizeCal, saveLocalCal } from './calEvents'
@@ -34,8 +34,8 @@ const TEXT_PREFIX = '@text|'
 const sameTime = (a, b) => a != null && b != null && (a === b || Date.parse(a) === Date.parse(b))
 const IMAGE_PREFIX = '@img|'
 const COLS = 'file_key, name, size, storage_path, has_file, state, last_opened, updated_at'
-// 홈 목록에는 측정값 전체 대신 요약(개수·축척)만 받음
-const LIST_COLS = 'file_key, name, size, storage_path, has_file, last_opened, summary:state->summary'
+// 측정값 없이 도면 줄만 (이 컴퓨터에 같은 판 사본이 있으면 측정값은 사본을 씀, lib/offlineStore.js)
+const HEAD_COLS = 'file_key, name, size, storage_path, has_file, last_opened, updated_at'
 
 const toRecord = (row) =>
   row && {
@@ -210,16 +210,69 @@ export function createCloudStore(supabase, user) {
     if (recent) recent.promise = recent.promise.then(fn)
   }
 
+  // 홈 목록 요약 보관: 도면 id → { at: 그 요약을 받은 때의 서버 저장 시각, s: 요약 }.
+  // 요약은 도면이 많으면 합쳐서 1MB 가까이 되므로, 목록은 저장 시각까지만 받고 바뀐 도면의 요약만 받음.
+  // 이 브라우저 IndexedDB 에 두어 앱을 다시 켜도 씀 (오프라인 사본과 같은 칸, 키 "uid|sums")
+  const SUMS_KEY = `${uid}|sums`
+  let sums = null // Map
+  const loadSums = async () => {
+    if (!sums) {
+      const kept = await offGet(SUMS_KEY).catch(() => null)
+      sums = new Map(kept && typeof kept === 'object' ? Object.entries(kept) : [])
+    }
+    return sums
+  }
+  let sumsTimer = null
+  const persistSums = () => {
+    clearTimeout(sumsTimer)
+    sumsTimer = setTimeout(() => {
+      if (sums) offPut(SUMS_KEY, Object.fromEntries(sums)).catch(() => {})
+    }, 1000)
+  }
+  const rememberSum = (id, at, summary) => {
+    if (!sums || !at || summary === undefined) return
+    sums.set(id, { at, s: summary })
+    persistSums()
+  }
+
   async function fetchRecent() {
-    const rows = check(
+    const heads = check(
       await table()
-        .select(LIST_COLS)
+        .select(HEAD_COLS)
         .eq('user_id', uid)
         .neq('file_key', LIBRARY_KEY)
         .gt('size', 0)
         .order('last_opened', { ascending: false })
         .limit(MAX_RECENT),
     )
+    const kept = await loadSums()
+    const need = heads.filter((h) => !sameTime(kept.get(h.file_key)?.at, h.updated_at)).map((h) => h.file_key)
+    const got = new Map()
+    for (let i = 0; i < need.length; i += 50) {
+      const part = check(
+        await table()
+          .select('file_key, updated_at, summary:state->summary')
+          .eq('user_id', uid)
+          .in('file_key', need.slice(i, i + 50)),
+      )
+      for (const r of part) got.set(r.file_key, r)
+    }
+    const rows = heads.map((h) => {
+      const g = got.get(h.file_key)
+      // 그사이 다시 저장됐으면 새로 받은 쪽 시각을 따름
+      if (g) return { ...h, updated_at: g.updated_at, summary: g.summary }
+      return { ...h, summary: kept.get(h.file_key)?.s }
+    })
+    for (const r of rows) if (got.has(r.file_key)) rememberSum(r.file_key, r.updated_at, r.summary ?? null)
+    // 목록에서 빠진 도면(지움)은 보관에서도 뺌
+    const ids = new Set(heads.map((h) => h.file_key))
+    let dropped = false
+    for (const id of kept.keys())
+      if (!ids.has(id)) {
+        kept.delete(id)
+        dropped = true
+      }
+    if (dropped) persistSums()
     // 요약이 없거나 예전 모양(검색용 글 notes 없음, 판 v 가 낮음)인 도면만 측정값 전체를 받아 요약하고,
     // 요약을 서버에 한 번 고쳐 써 둠 (다음부터는 요약만 받음). 그사이 다른 저장이 있었으면 쓰지 않음
     const isOld = (r) => !Array.isArray(r.summary?.notes) || (r.summary?.v ?? 1) < SUMMARY_VERSION
@@ -231,6 +284,7 @@ export function createCloudStore(supabase, user) {
         if (!isOld(r) || !byKey.has(r.file_key)) continue
         const { state, updated_at } = byKey.get(r.file_key)
         r.summary = summarize(state)
+        rememberSum(r.file_key, updated_at, r.summary)
         lastSaved.delete(r.file_key) // 저장 시각은 그대로 두고 요약만 고치므로, 다음 저장은 통째로
         if (state)
           table()
@@ -261,13 +315,21 @@ export function createCloudStore(supabase, user) {
 
     // 파일을 열 때: 서버 목록에 올리고(처음이면 PDF 업로드), 저장된 측정값을 돌려줌.
     // 업로드는 기다리지 않고 upload 로 진행 상황을 넘겨줍니다.
-    async rememberFile(id, file) {
+    // withState: false 면 측정값은 받지 않음 (rec.state 가 undefined)
+    async rememberFile(id, file, { withState = true } = {}) {
       forgetRecent()
       const now = new Date().toISOString()
-      let rec = await findRow(id)
+      let rec = await findRow(id, 'file_key')
       if (rec) {
         rec = toRecord(
-          check(await table().update({ last_opened: now }).eq('user_id', uid).eq('file_key', id).select(COLS).single()),
+          check(
+            await table()
+              .update({ last_opened: now })
+              .eq('user_id', uid)
+              .eq('file_key', id)
+              .select(withState ? COLS : HEAD_COLS)
+              .single(),
+          ),
         )
       } else {
         rec = await insertRow({ file_key: id, name: file.name, size: file.size, storage_path: await pathFor(id), last_opened: now })
@@ -277,10 +339,14 @@ export function createCloudStore(supabase, user) {
       return { ...rec, upload: rec.hasFile ? null : track(upload(id, rec.path, file)) }
     },
 
-    async touchFile(id) {
+    async touchFile(id, { withState = true } = {}) {
       forgetRecent()
       const rows = check(
-        await table().update({ last_opened: new Date().toISOString() }).eq('user_id', uid).eq('file_key', id).select(COLS),
+        await table()
+          .update({ last_opened: new Date().toISOString() })
+          .eq('user_id', uid)
+          .eq('file_key', id)
+          .select(withState ? COLS : HEAD_COLS),
       )
       forgetRecent()
       return toRecord(rows[0]) ?? null
@@ -349,6 +415,7 @@ export function createCloudStore(supabase, user) {
             if (rows.length) lastSaved.set(id, { at, tree, n: 0 })
           }
           patchRecent((list) => list.map((r) => (r.id === id ? { ...r, summary } : r)))
+          if (sums) rememberSum(id, at, JSON.parse(summaryJson)) // 다음 목록 받을 때 이 도면 요약은 다시 받지 않음
           return at
         })(),
       )
@@ -408,6 +475,44 @@ export function createCloudStore(supabase, user) {
           return r
         }),
       )
+    },
+
+    // 미리 받기(오프라인 대비): 이 브라우저에 없거나 판이 다른 색인만 받아 둠.
+    // listTextIndexes 와 달리 받아 둔 색인을 읽지 않음 (모두 합치면 수 MB 라 읽기만 해도 화면이 잠깐 멈춤).
+    // 받아 둔 색인의 저장 시각은 "uid|tstamps" 한 칸에 따로 적어 둠
+    async syncTextIndexes() {
+      const heads = check(
+        await table().select('file_key, updated_at').eq('user_id', uid).eq('size', 0).like('file_key', `${TEXT_PREFIX}%`),
+      )
+      const ids = heads.map((h) => h.file_key.slice(TEXT_PREFIX.length))
+      textCachePrune(uid, new Set(ids)).catch(() => {})
+      const key = `${uid}|tstamps`
+      const old = (await offGet(key).catch(() => null)) ?? {}
+      const stamps = {}
+      const missing = []
+      for (let i = 0; i < heads.length; i++) {
+        const at = heads[i].updated_at
+        if (sameTime(old[ids[i]], at)) {
+          stamps[ids[i]] = at
+          continue
+        }
+        // 적어 둔 시각이 없으면(처음 한 번, 또는 열어 보며 받은 것) 그 색인 하나만 읽어 확인
+        const kept = await textCacheGet(uid, ids[i]).catch(() => null)
+        if (kept && sameTime(kept.stamp, at)) stamps[ids[i]] = at
+        else missing.push(heads[i].file_key)
+      }
+      // 색인 하나가 1MB 를 넘기도 해서 조금씩
+      for (let i = 0; i < missing.length; i += 10) {
+        const rows = check(await table().select('file_key, state, updated_at').eq('user_id', uid).in('file_key', missing.slice(i, i + 10)))
+        for (const r of rows) {
+          if (!r.state) continue
+          const id = r.file_key.slice(TEXT_PREFIX.length)
+          await textCachePut(uid, id, r.state, r.updated_at).catch(() => {})
+          stamps[id] = r.updated_at
+        }
+      }
+      await offPut(key, stamps).catch(() => {})
+      return missing.length
     },
 
     // skip: 이미 받아 둔 색인의 도면 id (그 색인은 다시 받지 않고 index 를 비워서 돌려줌)
