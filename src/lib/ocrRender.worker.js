@@ -56,7 +56,12 @@ class NoFilterFactory {
   destroy() {}
 }
 
-let docPromise = null
+// 열린 도면: key → Promise<PDFDocumentProxy>. 화면 그리기(lib/pageRender.js)는 탭(도면) 여러 개를 워커 하나에 열고 key 로 고름.
+// OCR(lib/ocr.js)은 key 없이 한 도면만 씀 ('').
+const docs = new Map()
+const docOf = (key) => docs.get(key ?? '') ?? Promise.reject(new Error('no document'))
+// 도면을 읽는 pdf.js 워커는 하나만 두고 모든 도면이 같이 씀 (도면마다 따로 띄우지 않게)
+let pdfWorker = null
 
 // 거의 흰 조각인지 (듬성듬성 픽셀을 봄)
 function isBlank(ctx, w, h) {
@@ -154,8 +159,8 @@ function rotated(canvas, deg) {
   return out
 }
 
-async function renderTile({ page, scale, left, top, w, h, mask, clean, rotate }) {
-  const doc = await docPromise
+async function renderTile({ key, page, scale, left, top, w, h, mask, clean, rotate }) {
+  const doc = await docOf(key)
   const pdfPage = await doc.getPage(page)
   const viewport = pdfPage.getViewport({ scale })
   const canvas = new OffscreenCanvas(w, h)
@@ -174,8 +179,8 @@ async function renderTile({ page, scale, left, top, w, h, mask, clean, rotate })
 
 // 화면에 보여 줄 그림 (lib/pageRender.js): 다 그린 그림을 통째로 넘겨줌. 그리는 중 취소할 수 있음
 const drawing = new Map() // 요청 id → pdf.js 그리기 작업
-async function renderBitmap({ id, page, scale, left, top, w, h }) {
-  const doc = await docPromise
+async function renderBitmap({ key, id, page, scale, left, top, w, h }) {
+  const doc = await docOf(key)
   const pdfPage = await doc.getPage(page)
   const viewport = pdfPage.getViewport({ scale })
   const canvas = new OffscreenCanvas(w, h)
@@ -196,16 +201,26 @@ self.onmessage = async ({ data: msg }) => {
       // 화면용(fonts)은 PDF 속 글꼴을 워커의 글꼴 목록(self.fonts)에 등록해 화면 쪽에서 그릴 때와 같은 모양으로 그림.
       // 그게 안 되는 브라우저나 OCR 용은 글자를 모양(선)으로 그림
       const fontFace = !!msg.fonts && !!self.fonts && typeof FontFace !== 'undefined'
-      docPromise = pdfjs.getDocument({
+      if (!pdfWorker) pdfWorker = new pdfjs.PDFWorker()
+      const key = msg.key ?? ''
+      const before = docs.get(key)
+      const docPromise = pdfjs.getDocument({
         data: msg.data,
+        worker: pdfWorker,
         CanvasFactory: OffscreenCanvasFactory,
         FilterFactory: NoFilterFactory,
         disableFontFace: !fontFace,
         ...(fontFace ? { ownerDocument: self } : null),
         isOffscreenCanvasSupported: true,
       }).promise
+      docs.set(key, docPromise)
+      before?.then((d) => d.destroy()).catch(() => {})
       await docPromise
       self.postMessage({ id: msg.id, ok: true })
+    } else if (msg.type === 'close') {
+      const p = docs.get(msg.key ?? '')
+      docs.delete(msg.key ?? '')
+      ;(await p?.catch(() => null))?.destroy()
     } else if (msg.type === 'tile') {
       self.postMessage({ id: msg.id, ...(await renderTile(msg)) })
     } else if (msg.type === 'bitmap') {
