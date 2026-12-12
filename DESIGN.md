@@ -81,5 +81,6 @@ Tailwind 기본 색은 꺼 두었습니다(`--color-*: initial`). 아래 이름�
 
 - 넓은 화면(lg 이상)은 **왼쪽 폴더 나무**(`Library.jsx` `FolderTree`, 펼침 상태 `localStorage pdf-measure:folder-tree-open`) + 오른쪽 지금 폴더(경로 · 이름 · 하위 폴더 카드 · 도면 줄). 좁은 화면은 나무 없이 경로 줄로 오갑니다.
 - 폴더 그림은 색이 채워진 `FolderGlyph`(뒤판 살짝 어둡게). 작은 줄 안 아이콘은 예전 선 그림 `FolderIcon`.
+- 폴더 순서는 폴더 카드나 왼쪽 나무 줄을 끌어서 바꿈(마우스 5px, 터치 0.35초 꾹). 나무는 같은 상위 폴더 안에서만(`useDragReorder` axis y).
 - 폴더 동작(이름·색상, 하위 폴더, 삭제)은 늘 보이는 **⋯ 메뉴**(`FolderMenu`) — 마우스 올리기에 기대지 않아 아이패드에서도 됨. 도면 줄 단추도 `pointer-coarse` 에선 늘 보임.
 - 도면 줄 순서: 최근 연 순 / 이름 순(번호 순 비교, `pdf-measure:docs-sort`).

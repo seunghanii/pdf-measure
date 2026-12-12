@@ -1,6 +1,7 @@
 // 홈 화면의 도면 목록: 폴더 칸, 도면 줄, 폴더 만들기·고치기 창
 import Dialog from './Dialog'
 import { useEffect, useRef, useState } from 'react'
+import { useDragReorder } from '../lib/useDragReorder'
 import {
   FOLDER_COLORS,
   childFolders,
@@ -303,6 +304,7 @@ export default function Library({ list, library, openIds, cloud, onOpen, onRemov
           onOpen={setOpenFolderId}
           dropProps={dropProps}
           dropTarget={dropTarget}
+          onReorder={(order) => onUpdateLibrary((lib) => reorderSiblings(lib, order))}
         />
       )}
 
@@ -480,7 +482,7 @@ function Chevron() {
 }
 
 // 왼쪽 폴더 나무 (넓은 화면만). 누르면 그 폴더로, 도면을 끌어다 놓으면 그 폴더로 옮김
-function FolderTree({ library, total, countIn, openFolderId, onOpen, dropProps, dropTarget }) {
+function FolderTree({ library, total, countIn, openFolderId, onOpen, dropProps, dropTarget, onReorder }) {
   const [expanded, setExpanded] = useState(loadTreeOpen)
   const save = (next) => {
     try {
@@ -505,6 +507,35 @@ function FolderTree({ library, total, countIn, openFolderId, onOpen, dropProps, 
       return save(next)
     })
 
+  // 끌어서 순서 바꾸기: 같은 상위 폴더 안에서만 (마우스는 조금 끌면, 터치는 꾹 누르면)
+  const visible = []
+  const walk = (parent) => {
+    for (const f of childFolders(library, parent)) {
+      visible.push(f.id)
+      if (isOpen(f.id)) walk(f.id)
+    }
+  }
+  walk(null)
+  const parentOfId = (id) => library.folders.find((f) => f.id === id)?.parent ?? null
+  const sameParent = (a, b) => parentOfId(a) === parentOfId(b)
+  const reorder = useDragReorder(
+    visible,
+    (next) => {
+      const last = lastDrag.current
+      if (!last || last.over == null || !sameParent(last.key, last.over)) return // 다른 폴더 줄 위에서 놓으면 그대로
+      // 같은 상위 폴더끼리 순서가 바뀐 묶음만 저장 (다른 폴더 줄 위에 놓으면 그대로)
+      for (const p of new Set(next.map(parentOfId))) {
+        const order = next.filter((id) => parentOfId(id) === p)
+        const cur = visible.filter((id) => parentOfId(id) === p)
+        if (order.some((id, i) => id !== cur[i])) return onReorder(order)
+      }
+    },
+    { axis: 'y' },
+  )
+  const lastDrag = useRef(null)
+  if (reorder.drag) lastDrag.current = reorder.drag
+  const markOf = (id) => (reorder.drag && reorder.drag.key !== id && sameParent(reorder.drag.key, id) ? reorder.markOf(id) : null)
+
   const rowClass = (active, over) =>
     `flex items-center rounded-lg text-sm transition-colors ${
       over ? 'bg-brand-50 ring-2 ring-brand-400' : active ? 'bg-brand-50 font-semibold text-brand-700' : 'text-ink-700 hover:bg-ink-100'
@@ -518,7 +549,20 @@ function FolderTree({ library, total, countIn, openFolderId, onOpen, dropProps, 
     const count = countIn(folder.id)
     return (
       <li key={folder.id}>
-        <div {...dropProps(key, folder.id)} className={rowClass(active, dropTarget === key)} style={{ paddingLeft: depth * 14 }}>
+        <div
+          {...dropProps(key, folder.id)}
+          {...reorder.itemProps(folder.id)}
+          className={`relative select-none [-webkit-touch-callout:none] ${rowClass(active, dropTarget === key)} ${reorder.drag?.key === folder.id ? 'opacity-40' : ''}`}
+          style={{ paddingLeft: depth * 14 }}
+          title="눌러서 열기 · 끌어서 순서 바꾸기"
+        >
+          {markOf(folder.id) && (
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute right-1 h-0.5 rounded-full bg-brand-500 ${markOf(folder.id) === 'before' ? '-top-px' : '-bottom-px'}`}
+              style={{ left: depth * 14 + 6 }}
+            />
+          )}
           {kids.length ? (
             <button
               onClick={() => toggle(folder.id)}
@@ -537,7 +581,6 @@ function FolderTree({ library, total, countIn, openFolderId, onOpen, dropProps, 
             onClick={() => onOpen(folder.id)}
             aria-current={active ? 'true' : undefined}
             className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-2 text-left pointer-coarse:py-2.5"
-            title={folder.name}
           >
             <FolderGlyph className="h-4 w-4 shrink-0" hex={colorHex(folder.color)} />
             <span className="min-w-0 flex-1 truncate">{folder.name}</span>
