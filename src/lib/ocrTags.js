@@ -3,7 +3,7 @@
 // 그러면 태그로 검색해도 안 나와서, 자리마다 숫자/영문이 정해진 형식에 맞춰 고침 (tagRead.js fitTagFormat 과 같은 규칙).
 // 앞 두 자리(호기 번호 02)가 빠진 "GCF20CP501" 은, 그 도면의 다른 태그들이 대부분 같은 호기 번호로 시작하면 붙여 줌.
 // 이미 저장된 색인도 읽을 때 고치므로 OCR 을 다시 돌릴 필요 없음. 여러 번 고쳐도 결과가 같음.
-import { fitTagFormat } from './tagRead'
+import { fitTagFormat } from './tagFormat'
 
 const FULL = /^\d{2}[A-Z]{3}\d{2}[A-Z]{2}\d{3}[A-Z]?$/
 const PART_FORMAT = 'AAADDAADDD' // 호기 번호 없는 태그

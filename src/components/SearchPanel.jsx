@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import SearchIcon from './SearchIcon'
 import { ensureIndexed, listIndexes, onIndexed, scopeOf, useIndexerStatus } from '../lib/indexer'
 import { searchIndex, searchNotes, splitMatch, textHas } from '../lib/textIndex'
 import { colorHex, displayName, fileBase } from '../lib/library'
@@ -9,14 +10,7 @@ const INST_STATUS_MAP = new Map(INST_STATUSES.map((s) => [s.id, s]))
 
 const MAX_HITS_PER_DOC = 8
 
-export function SearchIcon({ className = 'h-4 w-4' }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-4-4" />
-    </svg>
-  )
-}
+export { SearchIcon }
 
 export function Highlighted({ text, query }) {
   return (
