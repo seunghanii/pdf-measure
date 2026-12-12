@@ -24,11 +24,19 @@ const badPdf = (e) => /InvalidPDF|Password|MissingPDF|FormatError/i.test(`${e?.n
 // 파일은 서버로 올라가지 않고 브라우저 안에서만 읽습니다.
 // 아이패드 사파리는 메모리가 모자라면 pdf.js 일꾼(worker)을 멈추기도 해서, 실패하면 한 번 새로 시작해 다시 열어 봄.
 // (pdf.js 가 넘긴 버퍼를 가져가 버리므로 다시 열 때 쓸 사본을 미리 둠)
+// 탭 여러 개가 pdf.js 일꾼 하나를 같이 씀 (도면마다 일꾼을 따로 띄우면 pdf.js 를 그만큼 다시 읽고 메모리도 더 씀).
+// 다시 시도할 때는 따로 새 일꾼으로 (같이 쓰는 일꾼을 멈추면 다른 탭 도면이 망가지므로)
+let sharedWorker = null
+const pdfWorker = (pdfjs) => {
+  if (!sharedWorker || sharedWorker.destroyed) sharedWorker = new pdfjs.PDFWorker()
+  return sharedWorker
+}
+
 export async function loadPdf(data) {
   const spare = data instanceof ArrayBuffer ? data.slice(0) : null
   try {
     const pdfjs = await getPdfjs()
-    return await pdfjs.getDocument({ data }).promise
+    return await pdfjs.getDocument({ data, worker: pdfWorker(pdfjs) }).promise
   } catch (e) {
     if (badPdf(e) || !spare) throw e
     console.warn('PDF 열기 실패, 한 번 더 시도', e)
