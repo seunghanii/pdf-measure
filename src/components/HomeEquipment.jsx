@@ -19,7 +19,7 @@ const InstListDialog = lazy(() => import('./InstListDialog'))
 const CableScheduleDialog = lazy(() => import('./CableScheduleDialog'))
 const BulkStatusDialog = lazy(() => import('./BulkStatusDialog'))
 
-const cardTip = '누르면 Equipment 카드 열기'
+const cardTip = '누르면 Equipment 카드 열기 (도면은 안 띄움)'
 const PAGE = 200 // 한 번에 그리는 줄 수 (스크롤이 무겁지 않게)
 
 // 도면을 보고 홈으로 돌아오면 보던 그대로 (찾기·거르기·스크롤). 이 탭 동안만, 같은 거르기로 들어왔을 때만
@@ -32,7 +32,7 @@ const TABS = [
 ]
 
 // initialFilter: 상태 id | 'issue' | 'progress'(진척 현황 탭으로)
-export default function HomeEquipment({ list, library, store, initialFilter, onOpenRow, openIds, onRefresh }) {
+export default function HomeEquipment({ list, library, store, initialFilter, onOpenRow, onOpenCard, openIds, onRefresh }) {
   const [prev] = useState(() => (kept && kept.filter === (initialFilter ?? null) ? kept : null))
   const [tab, setTab] = useState(prev?.tab ?? (initialFilter === 'progress' ? 'progress' : 'list'))
   const [group, setGroup] = useState(prev?.group ?? null) // 진척 현황에서 고른 시스템·도면 { type: 'sys'|'doc', key, label }
@@ -98,17 +98,27 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
     if (kept) kept.scrollTop = scrollTop.current
   }
 
-  const [choice, setChoice] = useState(null) // 연결된 카드 갈 곳 고르기 { rows, card, x, y }
+  const [choice, setChoice] = useState(null) // 같은 Tag 카드가 여러 곳: 고르기 { rows, synced, card, x, y }
 
-  // 같은 Tag 카드가 여러 곳에 있으면 갈 곳을 고르게, 아니면 바로
-  const go = (r, card, e) => {
-    if (r.cards.length < 2) return onOpenRow(r.doc, r, card)
-    setChoice({ rows: r.cards, synced: r.synced, card, x: e.clientX, y: e.clientY })
+  // 카드 하나 열기: 도면 칸이면 그 도면 자리로 가서 카드도, 나머지는 도면 없이 카드만 (숨긴 카드는 도면에서 자리만)
+  const openOne = (r, toDoc) => {
+    if (toDoc || r.hidden || !onOpenCard) return onOpenRow(r.doc, r, !r.hidden)
+    onOpenCard(r.doc, r)
   }
-  // Tag. No·Description·Type 칸: 줄 전체 동작(그 자리로) 대신 카드까지 엶
-  const openCard = (r) => (e) => {
+  // 줄(도면 칸 빼고 어디든): 도면은 안 띄우고 카드만. 서로 연결된 카드면 어느 쪽이든 같으니 열린 도면 것부터 바로
+  const openCard = (r, e) => {
+    if (r.cards.length < 2) return openOne(r, false)
+    if (r.synced) {
+      const shown = r.cards.filter((c) => !c.hidden)
+      return openOne(shown.find((c) => openIds?.includes(c.docId)) ?? shown[0] ?? r.cards[0], false)
+    }
+    setChoice({ rows: r.cards, synced: r.synced, card: true, x: e.clientX, y: e.clientY })
+  }
+  // 도면 칸: 그 도면을 열고 그 자리로 가서 카드도 엶 (여러 곳이면 고르기)
+  const goDoc = (r, e) => {
     e.stopPropagation()
-    go(r, true, e)
+    if (r.cards.length < 2) return openOne(r, true)
+    setChoice({ rows: r.cards, synced: r.synced, card: false, x: e.clientX, y: e.clientY })
   }
 
   const exportList = () =>
@@ -237,22 +247,22 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
                 const dated = doneDates(r.done ?? instDone(r))
                 const lastDone = dated[dated.length - 1]
                 return (
-                  <tr key={`${r.docId}-${r.id}`} onClick={(e) => go(r, false, e)} className="group/row cursor-pointer border-t border-ink-100 hover:bg-brand-50/50" title="그 도면을 열고 이 Equipment 로 가기">
-                    <td className="px-4 py-2 font-mono text-[13px] whitespace-nowrap text-ink-900" onClick={openCard(r)} title={cardTip}>
+                  <tr key={`${r.docId}-${r.id}`} onClick={(e) => openCard(r, e)} className="group/row cursor-pointer border-t border-ink-100 hover:bg-brand-50/50" title={cardTip}>
+                    <td className="px-4 py-2 font-mono text-[13px] whitespace-nowrap text-ink-900">
                       <button type="button" className="rounded-md text-left group-hover/row:text-brand-700 group-hover/row:underline focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:outline-none" aria-label={`${r.tag || 'Tag 없음'} 카드 열기`}>
                         {r.tag || <span className="text-ink-400">(Tag 없음)</span>}
                       </button>
                       {r.cards.length > 1 && r.synced && (
-                        <span className="ml-1.5 inline-flex translate-y-0.5 text-brand-600" title={`연결된 카드 ${r.cards.length}개 (어느 쪽에서 고쳐도 같아요). 누르면 갈 곳을 골라요`}>
+                        <span className="ml-1.5 inline-flex translate-y-0.5 text-brand-600" title={`연결된 카드 ${r.cards.length}개 (어느 쪽에서 고쳐도 같아요)`}>
                           <LinkIcon />
                         </span>
                       )}
                       {r.hidden ? <span className="ml-1.5 text-xs text-ink-400">· 숨김</span> : null}
                     </td>
-                    <td className="max-w-[18rem] truncate px-3 py-2 text-ink-700 group-hover/row:text-ink-900" onClick={openCard(r)} title={r.desc ? `${r.desc}\n${cardTip}` : cardTip}>
+                    <td className="max-w-[18rem] truncate px-3 py-2 text-ink-700 group-hover/row:text-ink-900" title={r.desc ? `${r.desc}\n${cardTip}` : cardTip}>
                       {r.desc}
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap text-ink-700 group-hover/row:text-ink-900" onClick={openCard(r)} title={cardTip}>
+                    <td className="px-3 py-2 whitespace-nowrap text-ink-700 group-hover/row:text-ink-900">
                       {r.kind}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
@@ -260,8 +270,8 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
                       {r.issue ? <span className="ml-1.5 text-xs font-medium text-danger-600">● Issue</span> : null}
                     </td>
                     <td className="px-3 py-2 text-xs whitespace-nowrap text-ink-500 tabular-nums">{lastDone?.date ? fmtDay(lastDone.date) : ''}</td>
-                    <td className="max-w-[16rem] px-3 py-2 whitespace-nowrap">
-                      <span className="flex min-w-0 items-center gap-1 text-brand-700">
+                    <td className="max-w-[16rem] px-3 py-2 whitespace-nowrap" onClick={(e) => goDoc(r, e)} title="그 도면을 열고 이 Equipment 자리로 가서 카드 열기">
+                      <span className="flex min-w-0 items-center gap-1 text-brand-700 hover:underline">
                         <span className="min-w-0 truncate">{r.docName}</span>
                         {r.cards.length > 1 ? (
                           <span
@@ -287,7 +297,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
           </button>
         )}
       </div>
-      <p className="px-1 text-xs text-ink-400">칸 이름을 누르면 정렬, ▾ 로 값을 골라 걸러요. Tag. No·Description·Type 을 누르면 Equipment 카드가 바로 열려요. 나머지 칸은 그 자리로만 가요. 상태·Type 은 카드에서 바꾸거나 '상태 일괄 변경'으로 한 번에 바꿔요.</p>
+      <p className="px-1 text-xs text-ink-400">칸 이름을 누르면 정렬, ▾ 로 값을 골라 걸러요. 줄을 누르면 도면은 안 띄우고 Equipment 카드만 바로 열려요. 도면 칸을 누르면 그 도면 자리로 가서 카드를 열어요. 상태·Type 은 카드에서 바꾸거나 '상태 일괄 변경'으로 한 번에 바꿔요.</p>
         </>
       )}
 
@@ -296,7 +306,7 @@ export default function HomeEquipment({ list, library, store, initialFilter, onO
           choice={choice}
           onPick={(r) => {
             setChoice(null)
-            onOpenRow(r.doc, r, choice.card)
+            openOne(r, !choice.card)
           }}
           onClose={() => setChoice(null)}
         />

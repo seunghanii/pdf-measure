@@ -56,7 +56,7 @@ const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slic
 // boxPick: 이 도면에서 연결할 박스를 고르는 중 { from, memoId, target } (App 이 보관)
 // boxPickResult: 이 도면의 메모가 박스 고르기를 끝냄 { memoId, index, fresh, result: { link } | { cancelled } }
 // onStartBoxPick(요청), onFinishBoxPick(결과), onBoxPickApplied(): 다른(또는 같은) 도면 탭을 오가며 박스 고르기
-export default function Workspace({ doc, active, searchJump: rawSearchJump, onOpenLink, boxPick, boxPickResult, onStartBoxPick, onFinishBoxPick, onBoxPickApplied, library, onImportFile, onReviseDoc, pendingRevision, onPendingRevisionDone, onReplaceFile, onReloadDoc, sidebarOpen, setSidebarOpen, notepadOpen, setNotepadOpen, instKinds, onAddKind, onSetDocRoles, onSetDocType }) {
+export default function Workspace({ doc, active, searchJump: rawSearchJump, onOpenLink, boxPick, boxPickResult, onStartBoxPick, onFinishBoxPick, onBoxPickApplied, library, onImportFile, onReviseDoc, pendingRevision, onPendingRevisionDone, onReplaceFile, onReloadDoc, sidebarOpen, setSidebarOpen, notepadOpen, setNotepadOpen, instKinds, onAddKind, onSetDocRoles, onSetDocType, cardReq, onOpenCardOnly, onCardsGone, onActivate }) {
   const { pdfDoc, name: fileName } = doc
   const saved = doc.savedState
   const [pageNum, setPageNum] = useState(() => Math.min(saved?.pageNum ?? 1, pdfDoc.numPages))
@@ -714,6 +714,61 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
     setFloats((fs) => fs.filter((f) => f.id !== id))
     setMemoOpen((cur) => (cur?.id === id ? cur : { id, others: [] }))
   }
+  // ---------- 도면 없이 카드만 (Equipment 목록에서 누름) ----------
+  // 이 도면 탭을 보고 있으면 그 자리로 가지 않고 카드만 엶. 안 보고 있으면(홈·다른 탭) 화면 위에 띄워 둔 카드로 보여 줌.
+  // outCards [{ id, x, y }] 화면(창) 기준 px. 이 탭으로 오면 도면 위 띄워 둔 카드로 넘김
+  const [outCards, setOutCards] = useState([])
+  useEffect(() => {
+    if (!cardReq) return
+    const m = measurementsRef.current.find((x) => x.id === cardReq.itemId && x.type === 'memo' && !x.hidden)
+    if (!m) return
+    if (active) return openMemoAt(m.id, null, null, { force: true })
+    const pop = popoutsRef.current.find((p) => p.id === m.id)
+    if (pop) return pop.win.focus()
+    setOutCards((cs) => {
+      if (cs.some((c) => c.id === m.id)) return [...cs.filter((c) => c.id !== m.id), cs.find((c) => c.id === m.id)]
+      const w = Math.min(420, window.innerWidth - 24)
+      const n = cs.length
+      return [...cs, { id: m.id, x: Math.max(12, window.innerWidth - w - 24 - n * 28), y: 72 + n * 28 }]
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardReq?.nonce])
+  // 이 탭으로 오면 띄워 둔 카드로 (자리는 도면 칸 안으로)
+  useEffect(() => {
+    if (!active || !outCards.length) return
+    setFloats((fs) => [...fs.filter((f) => !outCards.some((c) => c.id === f.id)), ...outCards.map((c) => ({ id: c.id, x: Math.max(12, c.x - 24), y: Math.max(56, c.y - 96) }))])
+    setOutCards([])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active])
+  // 지워졌거나 숨긴 카드는 뺌. 카드만 보려고 뒤에서 연 도면은 카드를 다 닫으면 닫음
+  const outLive = outCards.filter((c) => measurements.some((m) => m.id === c.id && m.type === 'memo' && !m.hidden))
+  const hadOut = useRef(false)
+  useEffect(() => {
+    if (outLive.length) hadOut.current = true
+    else if (hadOut.current && !active) {
+      hadOut.current = false
+      onCardsGone?.()
+    }
+    if (!active && outLive.length !== outCards.length) setOutCards(outLive)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outLive.length, outCards.length, active])
+  useEffect(() => {
+    if (active) hadOut.current = false
+  }, [active])
+  const closeOut = (id) => setOutCards((cs) => cs.filter((c) => c.id !== id))
+  // 띄운 카드의 '자리': 새 창은 그대로, 오른쪽·아래는 이 도면을 열고 그 자리에
+  const placeOut = (id, next, rect) => {
+    if (next === 'window') {
+      closeOut(id)
+      return popoutMemo(id, rect)
+    }
+    if (next === 'float') return
+    setMemoDock(next)
+    setOutCards((cs) => cs.filter((c) => c.id !== id))
+    setMemoOpen({ id, others: [] })
+    onActivate?.()
+  }
+
   // 새 창 카드가 지워졌거나(되돌리기 등) 숨겨지면 그 창도 닫음
   useEffect(() => {
     for (const p of popouts) if (!measurements.some((m) => m.id === p.id && m.type === 'memo' && !m.hidden)) closePopout(p.id)
@@ -1465,9 +1520,60 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
     )
   })
 
+  // 도면 없이 띄운 카드 (이 탭을 안 볼 때만, 화면 위 고정)
+  const outJsx = !active && outLive.length > 0 && (
+    <div className="pointer-events-none fixed inset-0 z-40 *:pointer-events-auto">
+      {outLive.map((c) => {
+        const m = measurements.find((x) => x.id === c.id)
+        return (
+          <Suspense key={`out-${c.id}`} fallback={null}>
+            <MemoPanel
+              memo={m}
+              others={[]}
+              float={c}
+              onMove={(pos) => setOutCards((cs) => cs.map((x) => (x.id === c.id ? { ...x, ...pos } : x)))}
+              onPlace={(next, rect) => placeOut(c.id, next, rect)}
+              onFront={() => setOutCards((cs) => (cs[cs.length - 1]?.id === c.id ? cs : [...cs.filter((x) => x.id !== c.id), c]))}
+              onChange={(patch) => editMemo(c.id, patch)}
+              onClose={() => closeOut(c.id)}
+              onDelete={() => {
+                closeOut(c.id)
+                deleteItems([c.id])
+              }}
+              onOpenLink={onOpenLink}
+              backlinks={backlinks.get(c.id)}
+              onPickLink={(index) => {
+                closeOut(c.id)
+                setMemoOpen({ id: c.id, others: [] })
+                setLinkPicking({ id: c.id, index })
+                onActivate?.()
+              }}
+              store={store}
+              library={library}
+              docId={doc.id}
+              onNotice={setNotice}
+              kinds={instKinds}
+              onAddKind={onAddKind}
+              tagReading={tagReading.has(c.id)}
+              onReadTag={(force) => readTag(c.id, force)}
+              syncMates={syncMatesOf(m)}
+              onImportCard={(src) => importCard(c.id, src)}
+              onUnlinkCard={() => unlinkCard(c.id)}
+              otherDocs={otherDocs}
+              allItems={measurements}
+              docName={fileName}
+              onSetDocType={onSetDocType && ((role) => onSetDocType(doc.id, role))}
+              onSetDocRoles={onSetDocRoles}
+            />
+          </Suspense>
+        )
+      })}
+    </div>
+  )
+
   // 탭을 바꿔도 새 창 카드가 다시 그려지지 않게 늘 같은 자리(맨 앞)에 둠
   const popoutTree = <ImageSource.Provider value={imageSource}>{popoutJsx}</ImageSource.Provider>
-  if (!active) return <>{popoutTree}</>
+  if (!active) return <>{popoutTree}{outJsx}</>
 
   // ---------- 개정판으로 바꾸기 ----------
   // 처음 바꿀 때는 지금 PDF 를 "처음 판" 으로 (크기는 도면 id "이름|크기" 에서)
@@ -1843,8 +1949,9 @@ export default function Workspace({ doc, active, searchJump: rawSearchJump, onOp
                 onGoHere={goToCard}
                 onGoOther={(row) => {
                   const [x, y, w, h] = row.rect
-                  onOpenLink?.({ id: row.docId, name: row.docName, page: row.page, rect: { x, y, w, h } })
+                  onOpenLink?.({ id: row.docId, name: row.docName, page: row.page, rect: { x, y, w, h }, openId: row.hidden ? null : row.id })
                 }}
+                onOpenCard={(row) => (row.docId === doc.id ? openMemoAt(row.id, null, null, { force: true }) : onOpenCardOnly?.({ id: row.docId, name: row.docName }, row.id))}
                 onSetStatus={setCardStatus}
                 onSetKind={setCardKind}
                 onAddKind={onAddKind}

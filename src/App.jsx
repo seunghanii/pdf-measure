@@ -291,7 +291,7 @@ function Session({ store, user, onLogout, onChangePassword }) {
 
   // id 로 식별되는 PDF 를 새 탭으로 열기 (이미 열려 있으면 그 탭으로 이동)
   const openDoc = useCallback(
-    async (id, file, { fromRecent = false, activate = true } = {}) => {
+    async (id, file, { fromRecent = false, activate = true, bg = false } = {}) => {
       const s = storeRef.current
       if (docsRef.current.some((d) => d.id === id)) {
         if (activate) setActiveId(id)
@@ -323,6 +323,7 @@ function Session({ store, user, onLogout, onChangePassword }) {
           savedStamp: record?.updatedAt, // 서버 저장 시각 (다른 기기에서 고쳤는지 알아보기)
           savedSize: record?.size ?? file.size, // 서버 PDF 크기 (다른 기기에서 페이지·판을 바꿨는지)
           store: s,
+          bg: bg && !activate, // 카드만 보려고 뒤에서 연 도면 (탭 줄에 안 보임, 카드를 닫으면 닫힘)
         }
         setOpenPdf(id, pdfDoc)
         setDocs((prev) => (prev.some((d) => d.id === id) ? prev : [...prev, doc]))
@@ -503,15 +504,15 @@ function Session({ store, user, onLogout, onChangePassword }) {
   )
 
   const openRecent = useCallback(
-    async (item) => {
+    async (item, opts = {}) => {
       setError('')
-      setLoading(true)
+      if (!opts.bg) setLoading(true)
       try {
         // 페이지 편집을 아직 서버에 올리는 중이면 끝난 뒤에 받음 (예전 PDF 를 열지 않게)
         if (isPageSyncPending(item.id)) await settlePageSync(item.id)
         const blob = await storeRef.current.getFile(item.id)
         if (!blob) throw new Error('missing')
-        return (await openDoc(item.id, new File([blob], item.name, { type: 'application/pdf' }), { fromRecent: true })) !== false
+        return (await openDoc(item.id, new File([blob], item.name, { type: 'application/pdf' }), { fromRecent: true, ...opts })) !== false
       } catch (e) {
         console.error(e)
         setError(
@@ -536,8 +537,8 @@ function Session({ store, user, onLogout, onChangePassword }) {
       else await openRecent({ id: link.id, name: link.name })
       // rect: 계기 목록에서 다른 도면의 카드로 갈 때 그 자리 (검색 이동처럼 확대하고 깜빡임)
       // item: 박스 연결. 그 도면이 박스의 지금 자리를 찾아 감 (Workspace)
-      if (link.rect || link.item || docsRef.current.some((d) => d.id === link.id) || link.page > 1)
-        setSearchJump({ id: link.id, page: Math.max(1, link.page || 1), rect: link.rect, item: link.item ?? null, nonce: Date.now() })
+      if (link.rect || link.item || link.openId || docsRef.current.some((d) => d.id === link.id) || link.page > 1)
+        setSearchJump({ id: link.id, page: Math.max(1, link.page || 1), rect: link.rect, item: link.item ?? null, openId: link.openId ?? null, nonce: Date.now() })
     },
     [openRecent],
   )
@@ -606,11 +607,37 @@ function Session({ store, user, onLogout, onChangePassword }) {
       list[idx].pdfDoc.loadingTask?.destroy() // 워커 메모리 해제
       const rest = list.filter((d) => d.id !== id)
       setDocs(rest)
-      if (activeId === id) setActiveId(rest[Math.min(idx, rest.length - 1)]?.id ?? null)
+      const shown = rest.filter((d) => !d.bg)
+      if (activeId === id) setActiveId(shown[Math.min(idx, shown.length - 1)]?.id ?? null)
       refreshRecent()
     },
     [activeId, refreshRecent],
   )
+
+  // ---------- 도면 없이 Equipment 카드만 띄우기 (Equipment 목록에서 누름) ----------
+  // 열린 도면이면 그 Workspace 가 카드를 띄움(보고 있는 탭이면 그 자리로 안 가고 카드만). 안 열렸으면 탭 줄에 안 보이게 뒤에서 열고 띄움
+  const [cardReq, setCardReq] = useState(null) // { docId, itemId, nonce }
+  const [cardOpening, setCardOpening] = useState(false)
+  const openCardOnly = useCallback(
+    async (item, itemId) => {
+      if (!item?.id || !itemId) return
+      if (!docsRef.current.some((d) => d.id === item.id)) {
+        setCardOpening(true)
+        try {
+          if (!(await openRecent(item, { activate: false, bg: true }))) return
+        } finally {
+          setCardOpening(false)
+        }
+      }
+      setCardReq({ docId: item.id, itemId, nonce: Date.now() })
+    },
+    [openRecent],
+  )
+  // 뒤에서 연 도면을 보게 되면(도면 칸·연결 등) 보통 탭으로
+  useEffect(() => {
+    if (activeId && docs.some((d) => d.id === activeId && d.bg)) setDocs((prev) => prev.map((d) => (d.id === activeId ? { ...d, bg: false } : d)))
+  }, [activeId, docs])
+  const tabDocs = useMemo(() => docs.filter((d) => !d.bg), [docs])
 
   // 새로고침 전에 열려 있던 탭 복원
   useEffect(() => {
@@ -644,7 +671,7 @@ function Session({ store, user, onLogout, onChangePassword }) {
   }, [store, userId, openDoc, refreshRecent])
 
   useEffect(() => {
-    if (restored) saveSession(userId, { open: docs.map((d) => d.id), active: activeId })
+    if (restored) saveSession(userId, { open: docs.filter((d) => !d.bg).map((d) => d.id), active: activeId })
   }, [docs, activeId, restored, userId])
 
   // 홈 화면으로 돌아올 때 최근 목록 새로 고침
@@ -755,7 +782,7 @@ function Session({ store, user, onLogout, onChangePassword }) {
   useEffect(() => {
     const onKey = (e) => {
       if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
-      const list = docsRef.current
+      const list = docsRef.current.filter((d) => !d.bg)
       if (!list.length) return
       e.preventDefault()
       const idx = list.findIndex((d) => d.id === activeId)
@@ -837,13 +864,13 @@ function Session({ store, user, onLogout, onChangePassword }) {
       }}
       onDrop={onDrop}
     >
-      <TabBar docs={docs} library={library} activeId={activeId} onSelect={setActiveId} onClose={closeTab} onHome={() => setActiveId(null)} onAdd={() => {
+      <TabBar docs={tabDocs} library={library} activeId={activeId} onSelect={setActiveId} onClose={closeTab} onHome={() => setActiveId(null)} onAdd={() => {
         setPickerOpen(true)
         refreshRecent()
       }} onSetAlias={(id, alias) => updateLibrary((lib) => setAlias(lib, id, alias))} onReorder={(ids) =>
         setDocs((prev) => {
           const at = new Map(prev.map((d) => [d.id, d]))
-          const next = ids.map((id) => at.get(id)).filter(Boolean)
+          const next = [...ids.map((id) => at.get(id)).filter(Boolean), ...prev.filter((d) => d.bg)]
           // 끄는 사이 열리거나 닫힌 탭이 있으면 그대로 둠
           return next.length === prev.length ? next : prev
         })
@@ -911,6 +938,12 @@ function Session({ store, user, onLogout, onChangePassword }) {
         </div>
       )}
 
+      {cardOpening && (
+        <div role="status" className="pointer-events-none fixed top-16 right-6 z-50 flex items-center gap-2 rounded-full border border-ink-200 bg-surface px-3 py-1.5 text-sm text-ink-700 shadow-lg">
+          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-brand-300 border-t-brand-700" />
+          카드 여는 중…
+        </div>
+      )}
       {uploading.length > 0 && (
         <div className="flex items-center gap-2 border-b border-brand-200 bg-brand-50 px-4 py-2 text-sm text-brand-800">
           <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-brand-300 border-t-brand-700" />
@@ -926,6 +959,10 @@ function Session({ store, user, onLogout, onChangePassword }) {
           onReplaceFile={(args) => replaceDoc(doc.id, args)}
           onReloadDoc={() => reloadDoc(doc.id)}
           active={doc.id === activeId}
+          cardReq={cardReq?.docId === doc.id ? cardReq : null}
+          onOpenCardOnly={openCardOnly}
+          onCardsGone={() => doc.bg && closeTab(doc.id)}
+          onActivate={() => setActiveId(doc.id)}
           searchJump={searchJump?.id === doc.id ? searchJump : null}
           onOpenLink={openLinked}
           boxPick={boxPick && !boxPick.result && boxPick.target.id === doc.id ? boxPick : null}
@@ -961,6 +998,7 @@ function Session({ store, user, onLogout, onChangePassword }) {
           onPurgeDoc={purgeDoc}
           openIds={docs.map((d) => d.id)}
           onOpenRecent={openRecent}
+          onOpenCard={openCardOnly}
           onOpenActivity={async (item, ev) => {
             // 최근 수정 기록: 그 도면을 열고 그 쪽·항목 자리로 (지운 항목·여러 개 묶음은 그 쪽으로만)
             await openRecent(item)
