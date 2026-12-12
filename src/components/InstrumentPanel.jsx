@@ -21,7 +21,8 @@ export default function InstrumentPanel({
   docName,
   textIndex,
   onGoHere, // (row) 이 도면 카드로 이동
-  onGoOther, // (row) 다른 도면 카드로 이동
+  onGoOther, // (row) 다른 도면 카드로 이동 (카드도 엶)
+  onOpenCard, // (row) 도면 자리로 안 가고 카드만 띄우기
   onSetStatus, // (id, status)
   onSetKind, // (id, kind) Type 바로 고르기
   onAddKind, // (약어) Type 목록에 더하기 (모든 도면 공통)
@@ -60,7 +61,7 @@ export default function InstrumentPanel({
         </button>
       </div>
       {tab === 'list' ? (
-        <InstList measurements={measurements} store={store} docId={docId} docName={docName} onGoHere={onGoHere} onGoOther={onGoOther} onSetStatus={onSetStatus} onSetKind={onSetKind} onAddKind={onAddKind} kinds={kinds} onFind={() => onTab('find')} />
+        <InstList measurements={measurements} store={store} docId={docId} docName={docName} onGoHere={onGoHere} onGoOther={onGoOther} onOpenCard={onOpenCard} onSetStatus={onSetStatus} onSetKind={onSetKind} onAddKind={onAddKind} kinds={kinds} onFind={() => onTab('find')} />
       ) : (
         <TagFinder docId={docId} kinds={kinds} measurements={measurements} textIndex={textIndex} onPreview={onPreview} onCreate={onCreateCards} onDone={() => onTab('list')} />
       )}
@@ -227,7 +228,7 @@ const PAGE = 200 // 한 번에 그리는 줄 수
 // 정렬은 패널을 닫았다 열어도·다른 도면에서도 그대로 (이 탭 동안)
 let keptSort = null
 
-function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, onSetStatus, onSetKind, onAddKind, kinds = [], onFind }) {
+function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, onOpenCard, onSetStatus, onSetKind, onAddKind, kinds = [], onFind }) {
   const [scope, setScope] = useState('doc') // 'doc' 이 도면 | 'all' 모든 도면
   const [noType, setNoType] = useState(false) // Type 이 빈 것만
   const [others, setOthers] = useState(null) // 다른 도면들의 계기 줄 (모든 도면을 처음 고를 때 받음)
@@ -390,13 +391,14 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
             <tbody>
               {rows.slice(0, shown).map((r) => {
                 const here = r.docId === docId
-                const go = () => (here ? onGoHere(r, false) : onGoOther(r))
+                // 쪽(도면) 칸: 그 자리로 가서 카드도 엶. 나머지: 도면은 그대로 두고 카드만 (숨긴 카드는 자리로만)
+                const goSpot = () => (here ? onGoHere(r, !r.hidden) : onGoOther(r))
+                const go = () => (r.hidden || !onOpenCard ? goSpot() : onOpenCard(r))
                 return (
                   <tr
                     key={`${r.docId}-${r.id}`}
                     onClick={go}
-                    onDoubleClick={() => here && onGoHere(r, true)}
-                    title={here ? '누르면 그 자리로, 두 번 누르면 메모장 열기' : '그 도면을 열고 그 자리로'}
+                    title="누르면 카드만 열기 (쪽 칸을 누르면 그 자리로 가서 카드 열기)"
                     className="cursor-pointer border-t border-ink-100 hover:bg-brand-50/60">
                     <td className="px-3 py-1.5 align-top">
                       <span className="font-semibold text-ink-800 tabular-nums">{r.tag || <span className="font-normal text-ink-400">(Tag. No 없음)</span>}</span>
@@ -437,9 +439,15 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
                       )}
                       <DoneDates row={r} />
                     </td>
-                    <td className="max-w-36 px-2 py-1.5 align-top text-xs text-ink-500">
-                      {scope === 'all' && <div className="truncate" title={r.docName}>{r.docName}</div>}
-                      <span className="tabular-nums">{r.page}쪽</span>
+                    <td
+                      className="max-w-36 px-2 py-1.5 align-top text-xs text-brand-700 hover:underline"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        goSpot()
+                      }}
+                      title={here ? '그 자리로 가서 카드 열기' : '그 도면을 열고 그 자리로 가서 카드 열기'}>
+                      {scope === 'all' && <div className="truncate">{r.docName}</div>}
+                      <span className="tabular-nums">{r.page}쪽 ›</span>
                     </td>
                   </tr>
                 )
@@ -455,7 +463,7 @@ function InstList({ measurements, store, docId, docName, onGoHere, onGoOther, on
       </div>
 
       <div className="flex items-center gap-2 border-t border-ink-100 px-3 py-1.5">
-        <span className="text-xs text-ink-400">{scope === 'all' ? '모든 도면' : '이 도면'} · 누르면 그 자리로, 두 번 누르면 메모장 열기</span>
+        <span className="text-xs text-ink-400">{scope === 'all' ? '모든 도면' : '이 도면'} · 누르면 카드만, 쪽 칸은 그 자리로</span>
         <button
           disabled={!rows.length}
           onClick={() =>

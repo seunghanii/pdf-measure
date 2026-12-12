@@ -25,6 +25,7 @@ export default function EmptyState({
   openIds,
   onOpenRecent,
   onOpenActivity, // 최근 수정 기록을 눌렀을 때 (도면, 기록)
+  onOpenCard, // (도면, 항목 id) 도면은 안 띄우고 Equipment 카드만
   onRemoveRecent,
   trashed = [], // 휴지통 도면 [{ id, name, at }]
   onRestoreDoc,
@@ -156,7 +157,7 @@ export default function EmptyState({
 
       {view === 'equip' && (
         <Suspense fallback={<p className="py-12 text-center text-sm text-ink-400">Equipment 표 준비 중…</p>}>
-          <HomeEquipment key={equipFilter ?? ''} list={list} library={library} store={store} initialFilter={equipFilter} onOpenRow={openRow} openIds={openIds} onRefresh={onRefresh} />
+          <HomeEquipment key={equipFilter ?? ''} list={list} library={library} store={store} initialFilter={equipFilter} onOpenRow={openRow} onOpenCard={(doc, row) => onOpenCard?.(doc, row.id)} openIds={openIds} onRefresh={onRefresh} />
         </Suspense>
       )}
 
