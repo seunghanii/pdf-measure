@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Dialog from './Dialog'
 import PhotoViewer from './PhotoViewer'
 import { Chevron, Crumb, FolderDialog, FolderGlyph, FolderMenu, FolderSelect, FolderTree, SectionLabel } from './Library'
-import { childFolders, colorHex, folderPath } from '../lib/library'
+import { childFolders, colorHex, folderLabel, folderPath } from '../lib/library'
+import { TagBar, TagDialog, toggleTagQuery } from './PhotoTags'
 import { ImageSource, cachedImageUrl, getImageBlob, isImageFile, rememberImage, useImageUrl } from '../lib/images'
 import { isTypingTarget } from '../lib/dom'
 import {
@@ -13,6 +14,10 @@ import {
   addAlbumFolder,
   addPhotos,
   albumOf,
+  allTags,
+  photoMatches,
+  setPhotoTags,
+  tagPhotos,
   countPhotosIn,
   deleteAlbumFolder,
   deletePhotoFiles,
@@ -38,7 +43,14 @@ function loadOpen() {
 }
 
 const folderMeta = (subs, count) => [subs > 0 && `하위 폴더 ${subs}`, count > 0 && `사진 ${count}`].filter(Boolean).join(' · ') || '비어 있음'
-const dateLabel = (at) => (at ? new Date(at).toLocaleDateString('ko-KR', { year: 'numeric', month: 'short', day: 'numeric' }) : '')
+const dateLabel = (at) =>
+  at
+    ? new Date(at).toLocaleDateString('ko-KR', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      })
+    : ''
 
 // 클립보드·끌어놓기에서 사진 파일만
 const imageFiles = (dt) => {
@@ -74,12 +86,17 @@ export default function HomeAlbum({ library, onUpdateLibrary, store }) {
   const [viewing, setViewing] = useState(null) // 크게 보는 사진 순번
   const [renaming, setRenaming] = useState(null) // 사진
   const [moving, setMoving] = useState(null) // 옮길 사진 id 목록
+  const [tagging, setTagging] = useState(null) // 태그 고칠 사진 id 목록
+  const [query, setQuery] = useState('') // 이름·#태그·폴더 찾기 (모든 폴더에서)
   const fileRef = useRef(null)
   const busyRef = useRef(false)
   const queueRef = useRef([])
 
   const level = childFolders(tree, openFolder?.id ?? null)
-  const shown = album.photos.filter((p) => (p.folder ?? null) === (openFolder?.id ?? null))
+  const searching = query.trim().length > 0
+  const tags = useMemo(() => allTags(album), [album])
+  const whereOf = (p) => (p.folder ? folderLabel(tree, p.folder) : '')
+  const shown = searching ? album.photos.filter((p) => photoMatches(p, query, whereOf(p))) : album.photos.filter((p) => (p.folder ?? null) === (openFolder?.id ?? null))
   const path = openFolder ? folderPath(tree, openFolder.id) : []
   const countIn = (id) => countPhotosIn(album, id)
 
@@ -89,8 +106,17 @@ export default function HomeAlbum({ library, onUpdateLibrary, store }) {
     async (files) => {
       const list = files.filter(isImageFile)
       if (!list.length) return
-      queueRef.current.push(...list.map((file, i) => ({ file, folder: openFolder?.id ?? null, i: list.length > 1 ? i : 0 })))
-      setUploads((u) => ({ done: u?.done ?? 0, total: (u?.total ?? 0) + list.length }))
+      queueRef.current.push(
+        ...list.map((file, i) => ({
+          file,
+          folder: openFolder?.id ?? null,
+          i: list.length > 1 ? i : 0,
+        })),
+      )
+      setUploads((u) => ({
+        done: u?.done ?? 0,
+        total: (u?.total ?? 0) + list.length,
+      }))
       if (busyRef.current) return
       busyRef.current = true
       setError('')
@@ -176,7 +202,15 @@ export default function HomeAlbum({ library, onUpdateLibrary, store }) {
         onUpdateLibrary((lib) => {
           const a = albumOf(lib)
           const known = new Set(a.photos.map((p) => p.id))
-          const back = lost.filter((id) => !known.has(id)).map((id, i) => ({ id, name: `되찾은 사진 ${i + 1}`, w: 0, h: 0, at }))
+          const back = lost
+            .filter((id) => !known.has(id))
+            .map((id, i) => ({
+              id,
+              name: `되찾은 사진 ${i + 1}`,
+              w: 0,
+              h: 0,
+              at,
+            }))
           return back.length ? addPhotos(back)(lib) : lib
         })
       } catch {
@@ -351,9 +385,7 @@ export default function HomeAlbum({ library, onUpdateLibrary, store }) {
                 )}
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-lg font-semibold tracking-tight text-ink-900">{openFolder ? openFolder.name : '전체 사진'}</h2>
-                  <p className="text-xs text-ink-500 tabular-nums">
-                    {openFolder ? folderMeta(level.length, countIn(openFolder.id)) : `폴더 ${album.folders.length} · 사진 ${album.photos.length}`}
-                  </p>
+                  <p className="text-xs text-ink-500 tabular-nums">{openFolder ? folderMeta(level.length, countIn(openFolder.id)) : `폴더 ${album.folders.length} · 사진 ${album.photos.length}`}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   {shown.length > 0 && (
@@ -385,7 +417,40 @@ export default function HomeAlbum({ library, onUpdateLibrary, store }) {
               </div>
             </div>
 
-            {level.length > 0 && (
+            {(album.photos.length > 0 || searching) && (
+              <div className="space-y-2">
+                <div className="relative">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-400"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4" />
+                  </svg>
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape' && query) {
+                        e.preventDefault()
+                        setQuery('')
+                      }
+                    }}
+                    placeholder="사진 찾기: 이름, #태그, 폴더 (모든 폴더에서)"
+                    aria-label="사진 찾기"
+                    className="w-full rounded-lg border border-ink-200 bg-surface py-2 pr-3 pl-9 text-sm text-ink-800 shadow-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 pointer-coarse:py-2.5"
+                  />
+                </div>
+                <TagBar tags={tags} query={query} onQuery={setQuery} />
+              </div>
+            )}
+
+            {!searching && level.length > 0 && (
               <section>
                 <SectionLabel>{openFolder ? '하위 폴더' : '폴더'}</SectionLabel>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
@@ -416,10 +481,13 @@ export default function HomeAlbum({ library, onUpdateLibrary, store }) {
               </section>
             )}
 
-            <section {...(openFolder ? {} : dropProps('none', null))} className={`rounded-xl ring-2 ring-offset-4 ring-offset-transparent transition-colors ${!openFolder && dropTarget === 'none' ? 'ring-brand-400' : 'ring-transparent'}`}>
+            <section
+              {...(openFolder || searching ? {} : dropProps('none', null))}
+              className={`rounded-xl ring-2 ring-offset-4 ring-offset-transparent transition-colors ${!openFolder && !searching && dropTarget === 'none' ? 'ring-brand-400' : 'ring-transparent'}`}
+            >
               <div className="mb-2 flex items-center gap-2">
                 <SectionLabel inline>
-                  {openFolder ? '이 폴더의 사진' : album.folders.length ? '폴더에 넣지 않은 사진' : '사진'}
+                  {searching ? '찾은 사진 (모든 폴더)' : openFolder ? '이 폴더의 사진' : album.folders.length ? '폴더에 넣지 않은 사진' : '사진'}
                   {shown.length > 0 && <span className="ml-1.5 font-normal text-ink-400 tabular-nums">{shown.length}</span>}
                 </SectionLabel>
                 {selected && shown.length > 0 && (
@@ -444,11 +512,16 @@ export default function HomeAlbum({ library, onUpdateLibrary, store }) {
                       dragIds={() => (selected?.has(p.id) ? [...selected] : [p.id])}
                       onRename={() => setRenaming(p)}
                       onMove={() => setMoving([p.id])}
+                      onTags={() => setTagging([p.id])}
+                      onTagClick={(t) => setQuery((q) => toggleTagQuery(searching ? q : '', t))}
+                      where={searching ? whereOf(p) : ''}
                       onDownload={() => download(p)}
                       onDelete={() => removeSome([p.id])}
                     />
                   ))}
                 </ul>
+              ) : searching ? (
+                <div className="rounded-xl border border-dashed border-ink-300 px-4 py-10 text-center text-sm text-ink-500">찾는 사진이 없어요.</div>
               ) : (
                 <div className="rounded-xl border border-dashed border-ink-300 px-4 py-10 text-center text-sm text-pretty text-ink-500">
                   <CameraIcon className="mx-auto mb-2 h-8 w-8 text-ink-300" />
@@ -471,6 +544,9 @@ export default function HomeAlbum({ library, onUpdateLibrary, store }) {
         {selected && selected.size > 0 && (
           <div className="fixed bottom-5 left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl bg-ink-800 py-2 pr-2 pl-4 text-sm text-surface shadow-lg">
             <span className="tabular-nums">{selected.size}장 고름</span>
+            <button onClick={() => setTagging([...selected])} className="rounded-lg px-3 py-1.5 font-semibold hover:bg-white/10 pointer-coarse:py-2.5">
+              태그
+            </button>
             <button onClick={() => setMoving([...selected])} className="rounded-lg px-3 py-1.5 font-semibold hover:bg-white/10 pointer-coarse:py-2.5">
               폴더로 옮기기
             </button>
@@ -494,16 +570,7 @@ export default function HomeAlbum({ library, onUpdateLibrary, store }) {
         )}
       </div>
 
-      {viewing != null && shown[viewing] && (
-        <AlbumViewer
-          photos={shown}
-          index={viewing}
-          source={source}
-          onIndex={setViewing}
-          onClose={() => setViewing(null)}
-          onDownload={download}
-        />
-      )}
+      {viewing != null && shown[viewing] && <AlbumViewer photos={shown} index={viewing} source={source} onIndex={setViewing} onClose={() => setViewing(null)} onDownload={download} />}
 
       {folderDialog && (
         <FolderDialog
@@ -529,6 +596,18 @@ export default function HomeAlbum({ library, onUpdateLibrary, store }) {
         />
       )}
 
+      {tagging && (
+        <TagDialog
+          photos={album.photos.filter((p) => tagging.includes(p.id))}
+          known={tags}
+          onClose={() => setTagging(null)}
+          onSave={({ tags: one, add, remove }) => {
+            onUpdateLibrary(one ? setPhotoTags(tagging[0], one) : tagPhotos(tagging, { add, remove }))
+            setTagging(null)
+          }}
+        />
+      )}
+
       {moving && (
         <MoveDialog
           tree={tree}
@@ -546,7 +625,7 @@ export default function HomeAlbum({ library, onUpdateLibrary, store }) {
   )
 }
 
-function PhotoTile({ photo, picked, selecting, onOpen, onToggle, dragIds, onRename, onMove, onDownload, onDelete }) {
+function PhotoTile({ photo, picked, selecting, onOpen, onToggle, dragIds, onRename, onMove, onTags, onTagClick, where, onDownload, onDelete }) {
   const url = useImageUrl(thumbId(photo.id))
   const [menu, setMenu] = useState(false)
   return (
@@ -570,9 +649,27 @@ function PhotoTile({ photo, picked, selecting, onOpen, onToggle, dragIds, onRena
         </div>
         <div className="px-2.5 py-2">
           <div className="truncate text-sm font-medium text-ink-800">{photo.name}</div>
-          <div className="truncate text-xs text-ink-400 tabular-nums">{dateLabel(photo.at)}</div>
+          <div className="truncate text-xs text-ink-400 tabular-nums">
+            {where ? `${where} · ` : ''}
+            {dateLabel(photo.at)}
+          </div>
         </div>
       </button>
+      {photo.tags?.length > 0 && (
+        <div className="-mt-1 flex flex-wrap gap-1 px-2.5 pb-2">
+          {photo.tags.slice(0, 4).map((t) => (
+            <button
+              key={t}
+              onClick={() => onTagClick(t)}
+              title={`#${t} 사진만 보기`}
+              className="max-w-full truncate rounded-full bg-ink-100 px-2 py-px text-[11px] text-ink-600 hover:bg-brand-50 hover:text-brand-700 pointer-coarse:py-1"
+            >
+              #{t}
+            </button>
+          ))}
+          {photo.tags.length > 4 && <span className="px-1 text-[11px] text-ink-400">+{photo.tags.length - 4}</span>}
+        </div>
+      )}
       {(selecting || picked) && (
         <button
           onClick={onToggle}
@@ -605,6 +702,7 @@ function PhotoTile({ photo, picked, selecting, onOpen, onToggle, dragIds, onRena
               <div className="fixed inset-0 z-30" onClick={() => setMenu(false)} />
               <div role="menu" className="absolute top-full right-0 z-40 mt-1 w-44 rounded-xl bg-surface p-1 text-sm shadow-lg ring-1 ring-ink-200">
                 {[
+                  ['태그', onTags],
                   ['이름 바꾸기', onRename],
                   ['폴더로 옮기기', onMove],
                   ['내려받기', onDownload],
@@ -661,7 +759,16 @@ function AlbumViewer({ photos, index, source, onIndex, onClose, onDownload }) {
       index={index}
       onIndex={onIndex}
       onClose={onClose}
-      title={p.name}
+      title={
+        <span>
+          {p.name}
+          {p.tags?.map((t) => (
+            <span key={t} className="ml-1.5 text-white/60">
+              #{t}
+            </span>
+          ))}
+        </span>
+      }
       actions={
         <button onClick={() => onDownload(p)} title="내려받기" className="flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-sm font-medium text-white hover:bg-white/20">
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
