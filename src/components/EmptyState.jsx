@@ -4,7 +4,7 @@ import Library, { FolderDialog } from './Library'
 import HomeCalendar from './Calendar'
 import HomeDashboard from './HomeDashboard'
 import { addFolder, editFolder } from '../lib/library'
-import { TRASH_DAYS, leftLabel } from '../lib/trash'
+import { TRASH_DAYS, daysLeft, leftLabel } from '../lib/trash'
 
 // Equipment 표는 그 화면을 열 때 불러옴
 const HomeEquipment = lazy(() => import('./HomeEquipment'))
@@ -185,11 +185,23 @@ export default function EmptyState({
                     onNewFolder={(parent) => setFolderDialog({ parent })}
                     openFolderId={openFolderId}
                     setOpenFolderId={setOpenFolderId}
+                    side={
+                      <>
+                        <button
+                          onClick={onOpenSample}
+                          className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left text-sm text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-800 pointer-coarse:py-2.5"
+                        >
+                          <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M7 3h7l4 4v14H7z" />
+                            <path d="M14 3v4h4M10 13h5M10 17h3" />
+                          </svg>
+                          샘플 도면 열기
+                        </button>
+                        {trashed.length > 0 && <DocTrash trashed={trashed} cloud={cloud} onRestore={onRestoreDoc} onPurge={onPurgeDoc} />}
+                      </>
+                    }
                   />
                 )}
-                <button onClick={onOpenSample} className="mt-4 px-0.5 text-sm text-brand-600 hover:underline">
-                  샘플 도면 열기
-                </button>
               </section>
             </>
           ) : (
@@ -202,7 +214,8 @@ export default function EmptyState({
               </div>
             </>
           )}
-          {trashed.length > 0 && <DocTrash trashed={trashed} cloud={cloud} onRestore={onRestoreDoc} onPurge={onPurgeDoc} />}
+          {/* 도면 목록이 있으면 휴지통은 폴더 나무 아래(Library side)에 */}
+          {trashed.length > 0 && (!hasRecent || fetching) && <DocTrash className="mt-8" trashed={trashed} cloud={cloud} onRestore={onRestoreDoc} onPurge={onPurgeDoc} />}
         </div>
       )}
 
@@ -224,49 +237,57 @@ export default function EmptyState({
 }
 
 // 홈 아래 휴지통: 지운 도면을 7일 동안 보관. 되살리면 원래 폴더·별명 그대로 돌아옴
-function DocTrash({ trashed, cloud, onRestore, onPurge }) {
+function DocTrash({ trashed, cloud, onRestore, onPurge, className = '' }) {
   const [open, setOpen] = useState(false)
   return (
-    <section className="mt-8">
+    <section className={className}>
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 rounded-lg px-1 py-1 text-left text-sm text-ink-500 hover:text-ink-800"
+        title={`${TRASH_DAYS}일 뒤 완전 삭제`}
+        className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left text-sm text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-800 pointer-coarse:py-2.5"
       >
         <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
         </svg>
-        <span className="font-semibold">휴지통 ({trashed.length})</span>
-        <span className="text-xs text-ink-400">{TRASH_DAYS}일 뒤 완전 삭제</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true" className={`ml-auto h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <span className="min-w-0 flex-1 truncate">휴지통</span>
+        <span className="text-xs text-ink-400 tabular-nums">{trashed.length}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M6 9l6 6 6-6" />
         </svg>
       </button>
       {open && (
-        <ul className="mt-2 divide-y divide-ink-100 overflow-hidden rounded-xl bg-surface shadow-xs ring-1 ring-ink-200">
-          {trashed.map((d) => (
-            <li key={d.id} className="flex items-center gap-3 px-4 py-2.5">
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium text-ink-600">{d.name || d.id.slice(0, d.id.lastIndexOf('|'))}</div>
-                <div className="text-xs text-ink-400">{leftLabel(d.at)}</div>
-              </div>
-              <button
-                onClick={() => onRestore(d.id)}
-                className="shrink-0 rounded-md px-2.5 py-1 text-xs font-medium text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
-              >
-                되살리기
-              </button>
-              <button
-                onClick={() =>
-                  window.confirm(`완전히 삭제할까요?\n${d.name}\n\nPDF와 측정값이 ${cloud ? '서버에서 ' : ''}지워지고 되돌릴 수 없어요.`) && onPurge(d.id, d.name)
-                }
-                className="shrink-0 rounded-md px-2 py-1 text-xs text-danger-500 hover:bg-danger-50"
-              >
-                완전 삭제
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          <p className="px-1.5 pt-1 pb-1.5 text-xs text-ink-400">{TRASH_DAYS}일이 지나면 완전히 지워져요</p>
+          <ul className="divide-y divide-ink-100 overflow-hidden rounded-xl bg-surface shadow-xs ring-1 ring-ink-200">
+            {trashed.map((d) => (
+              <li key={d.id} className="px-3 py-2">
+                <div className="truncate text-sm font-medium text-ink-600" title={d.name}>
+                  {d.name || d.id.slice(0, d.id.lastIndexOf('|'))}
+                </div>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <span className="min-w-0 flex-1 truncate text-xs text-ink-400 tabular-nums" title={leftLabel(d.at)}>
+                    {daysLeft(d.at) <= 1 ? '오늘까지' : `${daysLeft(d.at)}일 남음`}
+                  </span>
+                  <button
+                    onClick={() => onRestore(d.id)}
+                    className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50 pointer-coarse:py-2"
+                  >
+                    되살리기
+                  </button>
+                  <button
+                    onClick={() =>
+                      window.confirm(`완전히 삭제할까요?\n${d.name}\n\nPDF와 측정값이 ${cloud ? '서버에서 ' : ''}지워지고 되돌릴 수 없어요.`) && onPurge(d.id, d.name)
+                    }
+                    className="shrink-0 rounded-md px-2 py-1 text-xs text-danger-500 hover:bg-danger-50 pointer-coarse:py-2"
+                  >
+                    완전 삭제
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   )

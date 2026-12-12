@@ -196,7 +196,8 @@ const folderMeta = (subs, count) => [subs > 0 && `하위 폴더 ${subs}`, count 
 
 // 폴더별로 묶은 도면 목록. 넓은 화면은 왼쪽에 폴더 나무, 오른쪽에 지금 폴더의 하위 폴더 카드와 도면 줄.
 // 좁은 화면(lg 미만, 아이패드 세로 등)은 폴더 나무 없이 위 경로 줄로 오갑니다.
-export default function Library({ list, library, openIds, cloud, onOpen, onRemove, onUpdateLibrary, onEditFolder, onNewFolder, openFolderId, setOpenFolderId }) {
+// side: 폴더 나무 바로 아래에 둘 것(샘플 도면 열기·휴지통). 좁은 화면에선 목록 맨 아래로
+export default function Library({ list, library, openIds, cloud, onOpen, onRemove, onUpdateLibrary, onEditFolder, onNewFolder, openFolderId, setOpenFolderId, side }) {
   const [dropTarget, setDropTarget] = useState(undefined) // 폴더 id, 'none' = 폴더 밖
   const [dragging, setDragging] = useState(false)
   const [sort, setSortState] = useState(loadSort)
@@ -294,18 +295,22 @@ export default function Library({ list, library, openIds, cloud, onOpen, onRemov
   const directCount = shown.length
 
   return (
-    <div className={folders.length ? 'lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[16rem_minmax(0,1fr)]' : ''}>
+    <div className={folders.length ? 'flex flex-col gap-6 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]' : 'space-y-6'}>
       {folders.length > 0 && (
-        <FolderTree
-          library={library}
-          total={list.length}
-          countIn={countIn}
-          openFolderId={openFolder?.id ?? null}
-          onOpen={setOpenFolderId}
-          dropProps={dropProps}
-          dropTarget={dropTarget}
-          onReorder={(order) => onUpdateLibrary((lib) => reorderSiblings(lib, order))}
-        />
+        // 왼쪽 칸: 폴더 나무 + 그 아래 샘플·휴지통. 도면이 많아 목록이 길어도 늘 보이게 붙여 둠
+        <div className="order-last min-w-0 space-y-3 self-start max-lg:w-full lg:sticky lg:top-0 lg:order-none lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:p-0.5">
+          <FolderTree
+            library={library}
+            total={list.length}
+            countIn={countIn}
+            openFolderId={openFolder?.id ?? null}
+            onOpen={setOpenFolderId}
+            dropProps={dropProps}
+            dropTarget={dropTarget}
+            onReorder={(order) => onUpdateLibrary((lib) => reorderSiblings(lib, order))}
+          />
+          {side}
+        </div>
       )}
 
       <div className="min-w-0 space-y-5">
@@ -465,6 +470,7 @@ export default function Library({ list, library, openIds, cloud, onOpen, onRemov
           </div>
         )}
       </div>
+      {folders.length === 0 && side}
     </div>
   )
 }
@@ -593,8 +599,8 @@ function FolderTree({ library, total, countIn, openFolderId, onOpen, dropProps, 
   }
 
   return (
-    <nav aria-label="폴더" className="hidden self-start lg:sticky lg:top-0 lg:block">
-      <div className="max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-xl bg-surface p-1.5 shadow-xs ring-1 ring-ink-200">
+    <nav aria-label="폴더" className="hidden lg:block">
+      <div className="rounded-xl bg-surface p-1.5 shadow-xs ring-1 ring-ink-200">
         <div {...dropProps('tree:', null)} className={rowClass(!openFolderId, dropTarget === 'tree:')}>
           <button
             onClick={() => onOpen(null)}
