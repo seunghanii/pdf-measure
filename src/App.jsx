@@ -16,10 +16,9 @@ import { getNet } from './lib/netState'
 const errText = (e) => `${e?.name ?? '오류'}: ${String(e?.message ?? e ?? '').slice(0, 120)}`
 import Toolbar from './components/Toolbar'
 import TabBar from './components/TabBar'
-import OpenDocPicker from './components/OpenDocPicker'
 import EmptyState from './components/EmptyState'
 import { AccountMenu, PasswordDialog } from './components/Account'
-import SearchPanel, { SearchIcon } from './components/SearchPanel'
+import SearchIcon from './components/SearchIcon'
 import ThemeMenu from './components/ThemeMenu'
 import HomeNav from './components/HomeNav'
 import { isDark, loadTheme, saveTheme } from './lib/theme'
@@ -34,6 +33,9 @@ import UndoToast from './components/UndoToast'
 // 기다리지 않게: 홈이 뜬 뒤 한가할 때, 그리고 도면을 열기 시작할 때(PDF 읽는 동안 함께) 미리 받아 둠
 const loadWorkspace = () => import('./components/Workspace')
 const Workspace = lazy(loadWorkspace)
+// 검색 창·도면 고르기 창은 열 때 받음 (홈 첫 화면 JS 를 줄이려고)
+const SearchPanel = lazy(() => import('./components/SearchPanel'))
+const OpenDocPicker = lazy(() => import('./components/OpenDocPicker'))
 function prefetchWorkspaceWhenIdle() {
   const run = () => loadWorkspace().catch(() => {}) // 실패해도 도면 열 때 다시 받음
   if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 3000 })
@@ -988,40 +990,44 @@ function Session({ store, user, onLogout, onChangePassword }) {
       )}
 
       {searchOpen && (
-        <SearchPanel
-          commands={commands}
-          store={store}
-          recent={liveRecent}
-          library={library}
-          onClose={() => setSearchOpen(false)}
-          onOpenDoc={(item) => {
-            setSearchOpen(false)
-            openRecent(item)
-          }}
-          onOpenHit={async (item, hit) => {
-            setSearchOpen(false)
-            await openRecent(item)
-            setSearchJump({ id: item.id, page: hit.page, rect: hit.rect, peekId: hit.hidden ? hit.itemId : null, nonce: Date.now() })
-          }}
-        />
+        <Suspense fallback={null}>
+          <SearchPanel
+            commands={commands}
+            store={store}
+            recent={liveRecent}
+            library={library}
+            onClose={() => setSearchOpen(false)}
+            onOpenDoc={(item) => {
+              setSearchOpen(false)
+              openRecent(item)
+            }}
+            onOpenHit={async (item, hit) => {
+              setSearchOpen(false)
+              await openRecent(item)
+              setSearchJump({ id: item.id, page: hit.page, rect: hit.rect, peekId: hit.hidden ? hit.itemId : null, nonce: Date.now() })
+            }}
+          />
+        </Suspense>
       )}
 
       {pickerOpen && (
-        <OpenDocPicker
-          recent={liveRecent}
-          library={library}
-          openIds={docs.map((d) => d.id)}
-          activeId={activeId}
-          onClose={() => setPickerOpen(false)}
-          onOpen={openRecent}
-          onOpenFiles={async (files, folderId) => {
-            // 고른 폴더에 넣음 (이미 다른 폴더에 있던 도면은 그대로)
-            for (const f of files) {
-              const id = await openFile(f)
-              if (id && folderId) updateLibrary((lib) => (lib.assign[id] || !lib.folders.some((x) => x.id === folderId) ? lib : moveDoc(lib, id, folderId)))
-            }
-          }}
-        />
+        <Suspense fallback={null}>
+          <OpenDocPicker
+            recent={liveRecent}
+            library={library}
+            openIds={docs.map((d) => d.id)}
+            activeId={activeId}
+            onClose={() => setPickerOpen(false)}
+            onOpen={openRecent}
+            onOpenFiles={async (files, folderId) => {
+              // 고른 폴더에 넣음 (이미 다른 폴더에 있던 도면은 그대로)
+              for (const f of files) {
+                const id = await openFile(f)
+                if (id && folderId) updateLibrary((lib) => (lib.assign[id] || !lib.folders.some((x) => x.id === folderId) ? lib : moveDoc(lib, id, folderId)))
+              }
+            }}
+          />
+        </Suspense>
       )}
 
       {dragOver && (
