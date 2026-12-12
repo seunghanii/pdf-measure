@@ -1,8 +1,9 @@
-// 홈 안 화면 고르기: 홈(현황판) · Equipment · 도면 폴더 · 달력
+// 홈 안 화면 고르기: 홈(현황판) · Equipment · 도면 폴더 · 사진 · 달력
 const VIEWS = [
   { id: 'home', label: '홈', icon: 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z' },
   { id: 'equip', label: 'Equipment', icon: 'M5 10a7 7 0 1014 0 7 7 0 10-14 0zM12 10l3.5-3M12 17v4M9 21h6' },
   { id: 'docs', label: '도면 폴더', icon: 'M3 6a1 1 0 011-1h5l2 2h9a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1z' },
+  { id: 'photos', label: '사진', icon: 'M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1zM8.5 13a3.5 3.5 0 107 0 3.5 3.5 0 10-7 0' },
   { id: 'calendar', label: '달력', icon: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4' },
 ]
 

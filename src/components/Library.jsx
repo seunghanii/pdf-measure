@@ -174,9 +174,9 @@ export function FolderGlyph({ className, hex }) {
 
 // 왼쪽 폴더 목록에서 펼쳐 둔 폴더 (이 브라우저에만 기억)
 const TREE_OPEN_KEY = 'pdf-measure:folder-tree-open'
-function loadTreeOpen() {
+function loadTreeOpen(key = TREE_OPEN_KEY) {
   try {
-    const v = JSON.parse(localStorage.getItem(TREE_OPEN_KEY))
+    const v = JSON.parse(localStorage.getItem(key))
     return new Set(Array.isArray(v) ? v : [])
   } catch {
     return new Set()
@@ -475,11 +475,11 @@ export default function Library({ list, library, openIds, cloud, onOpen, onRemov
   )
 }
 
-function SectionLabel({ children, inline }) {
+export function SectionLabel({ children, inline }) {
   return <h3 className={`${inline ? '' : 'mb-2'} px-0.5 text-xs font-semibold tracking-wide text-ink-500`}>{children}</h3>
 }
 
-function Chevron() {
+export function Chevron() {
   return (
     <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 text-ink-300" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M9 6l6 6-6 6" />
@@ -488,11 +488,12 @@ function Chevron() {
 }
 
 // 왼쪽 폴더 나무 (넓은 화면만). 누르면 그 폴더로, 도면을 끌어다 놓으면 그 폴더로 옮김
-function FolderTree({ library, total, countIn, openFolderId, onOpen, dropProps, dropTarget, onReorder }) {
-  const [expanded, setExpanded] = useState(loadTreeOpen)
+// 사진첩도 같은 나무를 씀: allLabel(맨 위 줄 이름), openKey(펼친 폴더 기억 칸)
+export function FolderTree({ library, total, countIn, openFolderId, onOpen, dropProps, dropTarget, onReorder, allLabel = '전체 도면', openKey = TREE_OPEN_KEY }) {
+  const [expanded, setExpanded] = useState(() => loadTreeOpen(openKey))
   const save = (next) => {
     try {
-      localStorage.setItem(TREE_OPEN_KEY, JSON.stringify([...next]))
+      localStorage.setItem(openKey, JSON.stringify([...next]))
     } catch {
       // 무시
     }
@@ -610,7 +611,7 @@ function FolderTree({ library, total, countIn, openFolderId, onOpen, dropProps, 
             <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" />
             </svg>
-            <span className="min-w-0 flex-1 truncate">전체 도면</span>
+            <span className="min-w-0 flex-1 truncate">{allLabel}</span>
             <span className={`shrink-0 text-xs font-normal tabular-nums ${!openFolderId ? 'text-brand-600' : 'text-ink-400'}`}>{total}</span>
           </button>
         </div>
@@ -622,7 +623,7 @@ function FolderTree({ library, total, countIn, openFolderId, onOpen, dropProps, 
 }
 
 // 폴더 ⋯ 메뉴: 이름·색상 바꾸기, 하위 폴더 만들기, 삭제. 터치에서도 늘 보이게 (마우스 올리기에 기대지 않음)
-function FolderMenu({ label, onEdit, onNewSub, onDelete, bordered }) {
+export function FolderMenu({ label, onEdit, onNewSub, onDelete, bordered }) {
   const [open, setOpen] = useState(false)
   const pick = (fn) => () => {
     setOpen(false)
@@ -694,7 +695,7 @@ function MenuItem({ onClick, icon, danger, children }) {
 }
 
 // 경로 한 칸: 누르면 그 폴더로, 도면을 끌어다 놓으면 그 폴더로 옮김
-function Crumb({ label, onClick, drop, over }) {
+export function Crumb({ label, onClick, drop, over }) {
   return (
     <button
       onClick={onClick}
@@ -873,7 +874,7 @@ function FileRow({ item, isOpen, cloud, library, folderId, alias, onOpen, onRemo
 }
 
 // folder: 고칠 폴더, 또는 새 폴더면 { parent } (만들 자리). library 가 있으면 넣을 곳(상위 폴더)을 고를 수 있음
-export function FolderDialog({ folder, library, onClose, onSave }) {
+export function FolderDialog({ folder, library, onClose, onSave, placeholder = '예: P&ID, Unit 100' }) {
   const [name, setName] = useState(folder.name ?? '')
   const [color, setColor] = useState(folder.color ?? FOLDER_COLORS[0].id)
   const [parent, setParent] = useState(folder.parent ?? '')
@@ -894,7 +895,7 @@ export function FolderDialog({ folder, library, onClose, onSave }) {
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="예: P&ID, Unit 100"
+            placeholder={placeholder}
             maxLength={40}
             className="mt-1 w-full rounded-lg border border-ink-300 px-3 py-2 text-ink-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           />
