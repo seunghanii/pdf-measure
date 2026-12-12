@@ -1,6 +1,6 @@
 import { Suspense, lazy, useRef, useState } from 'react'
 import { AuthPanel, MigrationCard } from './Account'
-import Library, { FolderDialog, FolderIcon } from './Library'
+import Library, { FolderDialog } from './Library'
 import HomeCalendar from './Calendar'
 import HomeDashboard from './HomeDashboard'
 import { addFolder, editFolder } from '../lib/library'
@@ -50,35 +50,49 @@ export default function EmptyState({
   // card: true 면 그 자리로 가면서 Equipment 카드도 엶
   const openRow = (doc, row, card = false) => onOpenActivity(doc, { a: 'edit', id: row.id, p: row.page, r: row.rect, open: card })
 
-  const dropZone = (big) => (
-    <div
-      className={`group cursor-pointer rounded-2xl border border-dashed border-ink-300 bg-surface/90 px-6 text-center shadow-sm transition-colors hover:border-brand-400 hover:bg-brand-50/60 ${big ? 'py-12' : 'py-5'}`}
-      onClick={() => inputRef.current?.click()}
-    >
-      <svg
-        viewBox="0 0 48 48"
-        aria-hidden="true"
-        className={`mx-auto rounded-2xl bg-brand-50 p-2 text-brand-600 ring-1 ring-brand-100 transition-colors group-hover:bg-brand-100 ${big ? 'h-16 w-16' : 'h-10 w-10'}`}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
+  const dropZone = (big) =>
+    big ? (
+      <div
+        className="group cursor-pointer rounded-2xl border border-dashed border-ink-300 bg-surface/90 px-6 py-12 text-center shadow-sm transition-colors hover:border-brand-400 hover:bg-brand-50/60"
+        onClick={() => inputRef.current?.click()}
       >
-        <path d="M12 4h17l9 9v31H12z" strokeLinejoin="round" />
-        <path d="M29 4v9h9" strokeLinejoin="round" />
-        <path d="M18 34h14M18 34v-4M32 34v-4" strokeLinecap="round" />
-      </svg>
-      <p className={`${big ? 'mt-4 text-lg' : 'mt-2 text-base'} font-semibold tracking-tight text-balance text-ink-900`}>
-        {loading ? 'PDF 여는 중…' : 'PDF 도면을 여기에 끌어다 놓거나 클릭해서 여세요'}
-      </p>
-      {big && (
+        <svg
+          viewBox="0 0 48 48"
+          aria-hidden="true"
+          className="mx-auto h-16 w-16 rounded-2xl bg-brand-50 p-2 text-brand-600 ring-1 ring-brand-100 transition-colors group-hover:bg-brand-100"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+        >
+          <path d="M12 4h17l9 9v31H12z" strokeLinejoin="round" />
+          <path d="M29 4v9h9" strokeLinejoin="round" />
+          <path d="M18 34h14M18 34v-4M32 34v-4" strokeLinecap="round" />
+        </svg>
+        <p className="mt-4 text-lg font-semibold tracking-tight text-balance text-ink-900">{loading ? 'PDF 여는 중…' : 'PDF 도면을 여기에 끌어다 놓거나 클릭해서 여세요'}</p>
         <p className="mx-auto mt-1 max-w-lg text-sm text-pretty text-ink-500">
           {cloud
             ? '여러 개를 한 번에 열 수 있어요. PDF와 측정값은 내 계정의 서버 저장소에 저장되고, 나만 볼 수 있어요.'
             : '여러 개를 한 번에 열 수 있어요. 파일은 서버로 보내지 않고 내 브라우저에만 저장돼요.'}
         </p>
-      )}
-    </div>
-  )
+      </div>
+    ) : (
+      // 도면이 있을 때는 한 줄로 작게 (폴더가 위로 올라오게)
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        className="group flex w-full items-center gap-3 rounded-xl border border-dashed border-ink-300 bg-surface/80 px-4 py-2.5 text-left transition-colors hover:border-brand-400 hover:bg-brand-50/60 pointer-coarse:py-3.5"
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-brand-100 transition-colors group-hover:bg-brand-100" aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
+          </svg>
+        </span>
+        <span className="min-w-0 flex-1 text-sm">
+          <span className="font-semibold text-ink-800">{loading ? 'PDF 여는 중…' : 'PDF 끌어다 놓기 또는 눌러서 열기'}</span>
+          <span className="ml-2 hidden text-ink-500 sm:inline">{openFolder ? `"${openFolder.name}" 폴더에 들어가요` : '여러 개를 한 번에 열 수 있어요'}</span>
+        </span>
+      </button>
+    )
 
   // 도면이 하나도 없을 때: 처음 쓰는 사람 안내
   const welcome = (
@@ -151,49 +165,42 @@ export default function EmptyState({
       )}
 
       {view === 'docs' && (
-        <div className="mx-auto w-full max-w-6xl">
-          {dropZone(!hasRecent)}
+        <div className="mx-auto w-full max-w-7xl">
           {hasRecent ? (
-            <section className="mt-8">
-              <div className="mb-2 flex h-4 items-center justify-between px-1">
-                <h2 className="text-xs font-semibold tracking-wide text-ink-500">내 도면</h2>
-                {!fetching && (
-                  <button
-                    onClick={() => setFolderDialog({ parent: openFolder?.id ?? null })}
-                    title={openFolder ? `"${openFolder.name}" 안에 하위 폴더 만들기` : '새 폴더 만들기'}
-                    className="-my-1 flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-brand-600 transition-colors hover:bg-brand-50"
-                  >
-                    <FolderIcon className="h-4 w-4" color="currentColor" />
-                    {openFolder ? '하위 폴더' : '새 폴더'}
-                  </button>
+            <>
+              {dropZone(false)}
+              <section className="mt-6">
+                {fetching ? (
+                  <div className="rounded-xl bg-surface px-4 py-6 text-center text-sm text-ink-400 shadow-xs ring-1 ring-ink-200">서버에서 도면 목록을 불러오는 중…</div>
+                ) : (
+                  <Library
+                    list={list}
+                    library={library}
+                    openIds={openIds}
+                    cloud={cloud}
+                    onOpen={onOpenRecent}
+                    onRemove={onRemoveRecent}
+                    onUpdateLibrary={onUpdateLibrary}
+                    onEditFolder={(folder) => setFolderDialog(folder)}
+                    onNewFolder={(parent) => setFolderDialog({ parent })}
+                    openFolderId={openFolderId}
+                    setOpenFolderId={setOpenFolderId}
+                  />
                 )}
-              </div>
-              {fetching ? (
-                <div className="rounded-xl bg-surface px-4 py-6 text-center text-sm text-ink-400 shadow-xs ring-1 ring-ink-200">서버에서 도면 목록을 불러오는 중…</div>
-              ) : (
-                <Library
-                  list={list}
-                  library={library}
-                  openIds={openIds}
-                  cloud={cloud}
-                  onOpen={onOpenRecent}
-                  onRemove={onRemoveRecent}
-                  onUpdateLibrary={onUpdateLibrary}
-                  onEditFolder={(folder) => setFolderDialog(folder)}
-                  openFolderId={openFolderId}
-                  setOpenFolderId={setOpenFolderId}
-                />
-              )}
-              <button onClick={onOpenSample} className="mt-3 px-1 text-sm text-brand-600 hover:underline">
-                샘플 도면 열기
-              </button>
-            </section>
+                <button onClick={onOpenSample} className="mt-4 px-0.5 text-sm text-brand-600 hover:underline">
+                  샘플 도면 열기
+                </button>
+              </section>
+            </>
           ) : (
-            <div className="text-center">
-              <button onClick={onOpenSample} className="mt-4 text-sm font-medium text-brand-600 hover:underline">
-                도면이 없다면? 샘플 도면으로 써 보기 →
-              </button>
-            </div>
+            <>
+              {dropZone(true)}
+              <div className="text-center">
+                <button onClick={onOpenSample} className="mt-4 text-sm font-medium text-brand-600 hover:underline">
+                  도면이 없다면? 샘플 도면으로 써 보기 →
+                </button>
+              </div>
+            </>
           )}
           {trashed.length > 0 && <DocTrash trashed={trashed} cloud={cloud} onRestore={onRestoreDoc} onPurge={onPurgeDoc} />}
         </div>
