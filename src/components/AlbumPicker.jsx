@@ -1,10 +1,11 @@
-// 사진첩에서 사진 하나 고르기 (Equipment 카드 관련 도면 연결 창에서). 폴더를 오가며 고르거나 이름으로 찾음.
+// 사진첩에서 사진 하나 고르기 (Equipment 카드 관련 도면 연결 창에서). 폴더를 오가며 고르거나 이름·#태그로 찾음.
 import { useMemo, useState } from 'react'
 import Dialog from './Dialog'
 import { FolderGlyph } from './Library'
 import { childFolders, colorHex, folderLabel, folderPath } from '../lib/library'
 import { ImageSource, useImageUrl } from '../lib/images'
-import { ALBUM_DOC, albumOf, countPhotosIn, thumbId } from '../lib/album'
+import { ALBUM_DOC, albumOf, allTags, countPhotosIn, photoMatches, thumbId } from '../lib/album'
+import { TagBar, toggleTagQuery } from './PhotoTags'
 
 export default function AlbumPicker({ library, store, onClose, onPick }) {
   const album = albumOf(library)
@@ -12,11 +13,10 @@ export default function AlbumPicker({ library, store, onClose, onPick }) {
   const source = useMemo(() => ({ store, docId: ALBUM_DOC }), [store])
   const [folderId, setFolderId] = useState(null)
   const [query, setQuery] = useState('')
-  const q = query.trim().toLowerCase()
+  const q = query.trim()
+  const tags = useMemo(() => allTags(album), [album])
   const folders = q ? [] : childFolders(tree, folderId)
-  const photos = q
-    ? album.photos.filter((p) => `${p.name} ${p.folder ? folderLabel(tree, p.folder) : ''}`.toLowerCase().includes(q))
-    : album.photos.filter((p) => (p.folder ?? null) === folderId)
+  const photos = q ? album.photos.filter((p) => photoMatches(p, q, p.folder ? folderLabel(tree, p.folder) : '')) : album.photos.filter((p) => (p.folder ?? null) === folderId)
   const path = folderId ? folderPath(tree, folderId) : []
 
   return (
@@ -32,9 +32,10 @@ export default function AlbumPicker({ library, store, onClose, onPick }) {
           autoFocus
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="사진 이름·폴더 검색"
+          placeholder="사진 이름·#태그·폴더 검색"
           className="mt-3 rounded-md border border-ink-300 bg-surface px-3 py-1.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
         />
+        <TagBar tags={tags} query={query} onQuery={setQuery} max={14} className="mt-2" />
         {!q && (
           <nav aria-label="폴더 경로" className="mt-2 flex min-w-0 flex-wrap items-center gap-0.5 text-sm text-ink-500">
             <button type="button" onClick={() => setFolderId(null)} className={`rounded-md px-1.5 py-0.5 hover:bg-ink-100 pointer-coarse:py-1.5 ${!folderId ? 'font-semibold text-ink-800' : ''}`}>
@@ -77,7 +78,7 @@ export default function AlbumPicker({ library, store, onClose, onPick }) {
             <ul className={`grid grid-cols-3 gap-2 sm:grid-cols-4 ${folders.length ? 'mt-3' : ''}`}>
               {photos.map((p) => (
                 <li key={p.id}>
-                  <Pick photo={p} where={q && p.folder ? folderLabel(tree, p.folder) : ''} onPick={() => onPick(p)} />
+                  <Pick photo={p} where={q && p.folder ? folderLabel(tree, p.folder) : ''} onPick={() => onPick(p)} onTag={(t) => setQuery((cur) => toggleTagQuery(cur, t))} />
                 </li>
               ))}
             </ul>
@@ -94,15 +95,30 @@ export default function AlbumPicker({ library, store, onClose, onPick }) {
   )
 }
 
-function Pick({ photo, where, onPick }) {
+function Pick({ photo, where, onPick, onTag }) {
   const url = useImageUrl(thumbId(photo.id))
   return (
-    <button type="button" onClick={onPick} title={`${photo.name} 연결하기`} className="block w-full overflow-hidden rounded-lg text-left ring-1 ring-ink-200 hover:ring-2 hover:ring-brand-400">
-      <div className="theme-light relative aspect-[4/3] bg-ink-100">
-        {url ? <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" /> : <span className="absolute inset-0 m-auto h-4 w-4 animate-spin rounded-full border-2 border-ink-200 border-t-ink-500" />}
-      </div>
-      <div className="truncate px-1.5 py-1 text-xs font-medium text-ink-700">{photo.name}</div>
-      {where && <div className="-mt-1 truncate px-1.5 pb-1 text-[11px] text-ink-400">{where}</div>}
-    </button>
+    <div>
+      <button type="button" onClick={onPick} title={`${photo.name} 연결하기`} className="block w-full overflow-hidden rounded-lg text-left ring-1 ring-ink-200 hover:ring-2 hover:ring-brand-400">
+        <div className="theme-light relative aspect-[4/3] bg-ink-100">
+          {url ? (
+            <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
+          ) : (
+            <span className="absolute inset-0 m-auto h-4 w-4 animate-spin rounded-full border-2 border-ink-200 border-t-ink-500" />
+          )}
+        </div>
+        <div className="truncate px-1.5 py-1 text-xs font-medium text-ink-700">{photo.name}</div>
+        {where && <div className="-mt-1 truncate px-1.5 pb-1 text-[11px] text-ink-400">{where}</div>}
+      </button>
+      {photo.tags?.length > 0 && (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {photo.tags.slice(0, 3).map((t) => (
+            <button key={t} type="button" onClick={() => onTag(t)} className="max-w-full truncate rounded-full bg-ink-100 px-1.5 py-px text-[10px] text-ink-600 hover:bg-brand-50 hover:text-brand-700">
+              #{t}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
